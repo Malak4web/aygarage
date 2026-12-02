@@ -2,14 +2,20 @@
 
 namespace App\Filament\Resources\Orders\Tables;
 
+use App\Models\Order;
+use App\Services\BostaService;
+use Filament\Actions\Action;
+use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
-use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
+use Filament\Notifications\Notification;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Collection;
 
 class OrdersTable
 {
@@ -72,6 +78,27 @@ class OrdersTable
                         'cancelled' => 'ملغي',
                         default => $state,
                     }),
+                TextColumn::make('bosta_tracking_number')
+                    ->label('تتبع بوسطة')
+                    ->placeholder('—')
+                    ->copyable()
+                    ->searchable()
+                    ->toggleable(),
+                TextColumn::make('bosta_state')
+                    ->label('حالة بوسطة')
+                    ->badge()
+                    ->placeholder('—')
+                    ->formatStateUsing(fn ($state) => $state ? BostaService::translateState($state) : '—')
+                    ->color(fn ($state): string => match (true) {
+                        ! $state => 'gray',
+                        str_contains(strtolower($state), 'delivered') => 'success',
+                        str_contains(strtolower($state), 'return'),
+                        str_contains(strtolower($state), 'terminat'),
+                        str_contains(strtolower($state), 'cancel'),
+                        str_contains(strtolower($state), 'exception') => 'danger',
+                        default => 'info',
+                    })
+                    ->toggleable(),
                 TextColumn::make('created_at')
                     ->label('تاريخ الطلب')
                     ->dateTime('Y-m-d H:i')
@@ -113,8 +140,89 @@ class OrdersTable
                     }),
             ])
             ->recordActions([
+                Action::make('send_bosta')
+                    ->label('شحن ببوسطة')
+                    ->icon(Heroicon::OutlinedPaperAirplane)
+                    ->color('primary')
+                    ->requiresConfirmation()
+                    ->visible(fn (Order $record, BostaService $bosta) => $bosta->isConfigured()
+                        && $record->delivery_method === 'home'
+                        && $record->status !== 'cancelled'
+                        && (empty($record->bosta_delivery_id) || $record->bosta_state === 'Terminated'))
+                    ->action(function (Order $record, BostaService $bosta) {
+                        try {
+                            $bosta->createDelivery($record);
+                            Notification::make()
+                                ->title("تم الشحن ببوسطة (#{$record->bosta_tracking_number})")
+                                ->success()
+                                ->send();
+                        } catch (\Throwable $e) {
+                            Notification::make()
+                                ->title('فشل الشحن ببوسطة')
+                                ->body($e->getMessage())
+                                ->danger()
+                                ->send();
+                        }
+                    }),
+                Action::make('bosta_awb')
+                    ->label('البوليصة')
+                    ->icon(Heroicon::OutlinedPrinter)
+                    ->color('gray')
+                    ->visible(fn (Order $record) => ! empty($record->bosta_delivery_id))
+                    ->url(fn (Order $record) => route('admin.bosta.awb', $record))
+                    ->openUrlInNewTab(),
                 EditAction::make(),
             ])
-            ->toolbarActions([]);
+            ->toolbarActions([
+                BulkActionGroup::make([
+                    BulkAction::make('bulk_send_bosta')
+                        ->label('إرسال المحدد لبوسطة')
+                        ->icon(Heroicon::OutlinedPaperAirplane)
+                        ->color('primary')
+                        ->requiresConfirmation()
+                        ->action(function (Collection $records, BostaService $bosta) {
+                            $sent = 0;
+                            $failed = 0;
+                            foreach ($records as $order) {
+                                if ($order->delivery_method !== 'home' || $order->status === 'cancelled') {
+                                    continue;
+                                }
+                                if (! empty($order->bosta_delivery_id) && $order->bosta_state !== 'Terminated') {
+                                    continue;
+                                }
+                                try {
+                                    $bosta->createDelivery($order);
+                                    $sent++;
+                                } catch (\Throwable) {
+                                    $failed++;
+                                }
+                            }
+                            Notification::make()
+                                ->title("تم إرسال {$sent} طلب لبوسطة" . ($failed > 0 ? " (فشل {$failed})" : ''))
+                                ->color($failed > 0 ? 'warning' : 'success')
+                                ->send();
+                        }),
+                    BulkAction::make('bulk_mass_awb')
+                        ->label('طباعة البوليصات المجمعة (Mass AWB)')
+                        ->icon(Heroicon::OutlinedPrinter)
+                        ->action(function (Collection $records, $livewire) {
+                            $ids = $records
+                                ->filter(fn (Order $o) => ! empty($o->bosta_tracking_number))
+                                ->pluck('id')
+                                ->implode(',');
+
+                            if ($ids === '') {
+                                Notification::make()
+                                    ->title('لا توجد طلبات مشحونة ببوسطة ضمن المحدد')
+                                    ->warning()
+                                    ->send();
+                                return;
+                            }
+
+                            $url = route('admin.bosta.mass-awb', ['ids' => $ids]);
+                            $livewire->js("window.open('{$url}', '_blank')");
+                        }),
+                ]),
+            ]);
     }
 }

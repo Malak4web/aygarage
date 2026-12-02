@@ -89,6 +89,27 @@ class OrderForm
                 TextInput::make('street')
                     ->label('العنوان بالتفصيل')
                     ->columnSpanFull(),
+                TextInput::make('bosta_tracking_number')
+                    ->label('رقم تتبع بوسطة')
+                    ->disabled()
+                    ->dehydrated(false)
+                    ->placeholder('لم يُشحن بعد'),
+                TextInput::make('bosta_state')
+                    ->label('حالة الشحنة في بوسطة')
+                    ->formatStateUsing(fn ($state) => \App\Services\BostaService::translateState($state))
+                    ->disabled()
+                    ->dehydrated(false),
+                TextInput::make('bosta_city_id')
+                    ->label('كود مدينة بوسطة (اختياري)')
+                    ->placeholder('مثال: EG-01'),
+                TextInput::make('bosta_district_id')
+                    ->label('كود منطقة بوسطة (اختياري)'),
+                TextInput::make('bosta_error')
+                    ->label('آخر خطأ من بوسطة')
+                    ->disabled()
+                    ->dehydrated(false)
+                    ->visible(fn ($record) => ! empty($record?->bosta_error))
+                    ->columnSpanFull(),
                 TextInput::make('subtotal')
                     ->label('المجموع الفرعي (ج.م)')
                     ->numeric()

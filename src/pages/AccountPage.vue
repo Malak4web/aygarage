@@ -291,6 +291,7 @@
                       <th>رقم الطلب</th>
                       <th>التاريخ</th>
                       <th>الحالة</th>
+                      <th>الشحن والتتبع</th>
                       <th style="text-align: end">الإجمالي</th>
                     </tr>
                   </thead>
@@ -299,6 +300,22 @@
                       <td>#{{ ord.id }}</td>
                       <td>{{ ord.date }}</td>
                       <td><span class="tg">{{ ord.status }}</span></td>
+                      <td>
+                        <template v-if="ord.bosta?.trackingNumber">
+                          <div style="font-size: 12px; font-weight: 700;">{{ ord.bosta.stateLabel }}</div>
+                          <a
+                            :href="ord.bosta.trackingUrl"
+                            target="_blank"
+                            rel="noopener"
+                            style="font-size: 12px; color: var(--acc); text-decoration: underline;"
+                          >
+                            تتبع #{{ ord.bosta.trackingNumber }}
+                          </a>
+                        </template>
+                        <span v-else style="font-size: 12px; color: var(--mu);">
+                          {{ ord.deliveryMethod === 'pickup' ? 'استلام من الجراج' : 'قيد التجهيز للشحن' }}
+                        </span>
+                      </td>
                       <td style="text-align: end">{{ ord.total }}</td>
                     </tr>
                   </tbody>

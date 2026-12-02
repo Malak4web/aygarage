@@ -114,13 +114,21 @@ export const useCartStore = defineStore('cart', {
   },
 
   actions: {
-    getDeliveryFee(method = 'home') {
+    getDeliveryFee(method = 'home', governorate = null) {
       if (this.items.length === 0 || method === 'pickup') return 0
-      return this.isFreeDelivery ? 0 : storeConfig.deliveryFee
+      if (this.isFreeDelivery) return 0
+      if (governorate && Array.isArray(storeConfig.governorates)) {
+        const found = storeConfig.governorates.find((g) => g.name === governorate)
+        if (found && found.delivery_fee !== undefined && found.delivery_fee !== null && found.delivery_fee !== '') {
+          const fee = Number(found.delivery_fee)
+          if (!Number.isNaN(fee) && fee >= 0) return fee
+        }
+      }
+      return storeConfig.deliveryFee
     },
 
-    getTotal(method = 'home') {
-      return Math.max(0, this.subtotal - this.discount + this.getDeliveryFee(method))
+    getTotal(method = 'home', governorate = null) {
+      return Math.max(0, this.subtotal - this.discount + this.getDeliveryFee(method, governorate))
     },
 
     persist() {

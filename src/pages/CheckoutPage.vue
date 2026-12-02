@@ -61,8 +61,8 @@
               <label for="co-gov">المحافظة</label>
               <div class="sel-input-wrap">
                 <select id="co-gov" v-model="governorate" class="form-select">
-                  <option v-for="gov in storeConfig.governorates" :key="gov.name" :value="gov.name">
-                    {{ gov.name }}
+                  <option v-for="gov in availableGovernorates" :key="gov" :value="gov">
+                    {{ gov }}
                   </option>
                 </select>
                 <AppIcon name="down" :size="14" class="sel-arr" />
@@ -71,9 +71,17 @@
 
             <div class="fld">
               <label for="co-area">المنطقة</label>
+              <input
+                v-if="availableBostaDistricts.length > 8"
+                v-model="areaSearch"
+                type="search"
+                class="form-select"
+                placeholder="ابحث عن منطقتك..."
+                style="margin-bottom: 6px;"
+              />
               <div class="sel-input-wrap">
                 <select id="co-area" v-model="area" class="form-select">
-                  <option v-for="a in availableAreas" :key="a" :value="a">
+                  <option v-for="a in filteredAreas" :key="a" :value="a">
                     {{ a }}
                   </option>
                 </select>
@@ -101,8 +109,8 @@
               v-model="deliveryMethod"
               value="home"
               title="توصيل للبيت"
-              :desc="storeConfig.deliveryEstimate"
-              :badge="cartStore.isFreeDelivery ? 'مجاناً' : `${storeConfig.deliveryFee} ج.م`"
+              :desc="storeConfig.bostaEnabled ? `${storeConfig.deliveryEstimate} (شحن عبر بوسطة)` : storeConfig.deliveryEstimate"
+              :badge="cartStore.isFreeDelivery ? 'مجاناً' : `${cartStore.getDeliveryFee('home', governorate)} ج.م`"
             />
             <RadioCard
               name="delivery"
@@ -134,7 +142,7 @@
 
       <!-- Right Column: Order Summary (Item 4) -->
       <aside class="sum">
-        <OrderSummary :delivery-method="deliveryMethod">
+        <OrderSummary :delivery-method="deliveryMethod" :governorate="governorate">
           <template #items>
             <!-- Mini items list -->
             <div class="mini-list">
@@ -225,7 +233,7 @@
       <div class="phone-order-bar">
         <div class="pob-info">
           <small>الإجمالي</small>
-          <b>{{ cartStore.getTotal(deliveryMethod).toLocaleString('en') }} <small>ج.م</small></b>
+          <b>{{ cartStore.getTotal(deliveryMethod, governorate).toLocaleString('en') }} <small>ج.م</small></b>
         </div>
         <button
           type="submit"
@@ -258,10 +266,18 @@ const route = useRoute()
 const cartStore = useCartStore()
 const userStore = useUserStore()
 
+const bostaCities = ref([])
+const areaSearch = ref('')
+
 onMounted(async () => {
   await cartStore.refreshCart()
   if (cartStore.items.length === 0) {
     router.replace('/cart')
+    return
+  }
+  const bostaRes = await api.getBostaLocations()
+  if (bostaRes?.enabled && Array.isArray(bostaRes.cities)) {
+    bostaCities.value = bostaRes.cities
   }
 })
 
@@ -275,12 +291,66 @@ const governorate = ref(userStore.user?.address?.governorate || 'القاهرة'
 const area = ref(userStore.user?.address?.area || 'مدينة نصر')
 const addressDetails = ref(userStore.user?.address?.street || '')
 
+const normalizeArabic = (str) =>
+  String(str || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[أإآ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+
+const availableGovernorates = computed(() => {
+  const configured = (storeConfig.governorates || []).map((g) => g.name).filter(Boolean)
+  if (!bostaCities.value.length) return configured
+
+  const seen = new Set(configured.map(normalizeArabic))
+  const list = [...configured]
+  for (const c of bostaCities.value) {
+    const label = c.nameAr || c.name
+    if (label && !seen.has(normalizeArabic(label))) {
+      seen.add(normalizeArabic(label))
+      list.push(label)
+    }
+  }
+  return list
+})
+
+const matchedBostaCity = computed(() => {
+  if (!bostaCities.value.length || !governorate.value) return null
+  const needle = normalizeArabic(governorate.value)
+  return bostaCities.value.find((c) => {
+    const ar = normalizeArabic(c.nameAr)
+    const en = normalizeArabic(c.name)
+    return ar === needle || en === needle || (ar && ar.includes(needle))
+  }) || null
+})
+
+const availableBostaDistricts = computed(() => {
+  return matchedBostaCity.value?.districts || []
+})
+
 const availableAreas = computed(() => {
+  if (availableBostaDistricts.value.length > 0) {
+    return availableBostaDistricts.value.map((d) => d.nameAr || d.name).filter(Boolean)
+  }
   const g = storeConfig.governorates.find((item) => item.name === governorate.value)
   return g ? g.areas : ['مدينة نصر', 'مصر الجديدة', 'المعادي']
 })
 
+const filteredAreas = computed(() => {
+  const q = areaSearch.value.trim().toLowerCase()
+  if (!q) return availableAreas.value
+  const matches = availableAreas.value.filter((a) => a.toLowerCase().includes(q))
+  return matches.length > 0 ? matches : availableAreas.value
+})
+
+const selectedBostaDistrict = computed(() => {
+  if (!availableBostaDistricts.value.length) return null
+  return availableBostaDistricts.value.find((d) => (d.nameAr || d.name) === area.value) || null
+})
+
 watch(governorate, () => {
+  areaSearch.value = ''
   if (availableAreas.value.length > 0 && !availableAreas.value.includes(area.value)) {
     area.value = availableAreas.value[0]
   }
@@ -384,7 +454,9 @@ const handleConfirmOrder = async () => {
       street: deliveryMethod.value === 'pickup' ? (addressDetails.value || 'استلام من مقر الجراج') : addressDetails.value,
       deliveryMethod: deliveryMethod.value,
       paymentMethod: paymentMethod.value,
-      couponCode: cartStore.couponCode || null
+      couponCode: cartStore.couponCode || null,
+      bostaCityId: matchedBostaCity.value?.code || matchedBostaCity.value?.id || null,
+      bostaDistrictId: selectedBostaDistrict.value?.id || null
     }
 
     const createdOrder = await api.createOrder(orderData)

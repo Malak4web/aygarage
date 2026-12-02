@@ -29,6 +29,13 @@ class Order extends Model
         'area',
         'street',
         'delivery_date',
+        'bosta_delivery_id',
+        'bosta_tracking_number',
+        'bosta_state',
+        'bosta_city_id',
+        'bosta_district_id',
+        'bosta_error',
+        'bosta_synced_at',
     ];
 
     protected function casts(): array
@@ -39,6 +46,7 @@ class Order extends Model
             'delivery_fee' => 'integer',
             'total' => 'integer',
             'delivery_date' => 'date',
+            'bosta_synced_at' => 'datetime',
         ];
     }
 

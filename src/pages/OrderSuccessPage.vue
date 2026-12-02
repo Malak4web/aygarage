@@ -69,6 +69,15 @@
           <div v-else-if="order.customer?.address">
             العنوان: <b>{{ order.customer.address }}، {{ order.customer.area }}{{ order.customer.governorate ? `، ${order.customer.governorate}` : '' }}</b>
           </div>
+          <div v-if="order.bosta?.trackingNumber" style="margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--ln);">
+            رقم تتبع بوسطة: <b>{{ order.bosta.trackingNumber }}</b>
+            <span style="margin-inline-start: 8px; font-size: 13px; color: var(--mu);">({{ order.bosta.stateLabel }})</span>
+            <div style="margin-top: 6px;">
+              <a :href="order.bosta.trackingUrl" target="_blank" rel="noopener" class="btn o sm">
+                تتبع الشحنة على بوسطة
+              </a>
+            </div>
+          </div>
         </div>
       </div>
 

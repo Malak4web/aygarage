@@ -57,6 +57,8 @@ class OrderCreateRequest extends FormRequest
             'delivery_method' => is_string($deliveryMethod) ? trim($deliveryMethod) : $deliveryMethod,
             'payment_method' => is_string($paymentMethod) ? trim($paymentMethod) : $paymentMethod,
             'coupon_code' => is_string($couponCode) && trim($couponCode) !== '' ? strtoupper(trim($couponCode)) : null,
+            'bosta_city_id' => $this->input('bosta_city_id') ?? $this->input('bostaCityId') ?? null,
+            'bosta_district_id' => $this->input('bosta_district_id') ?? $this->input('bostaDistrictId') ?? null,
         ];
         if (is_array($items)) {
             $mergeData['items'] = $items;
@@ -89,6 +91,8 @@ class OrderCreateRequest extends FormRequest
             'delivery_method' => ['required', 'string', 'in:home,pickup'],
             'payment_method' => ['required', 'string', 'in:' . implode(',', $allowedPaymentMethods)],
             'coupon_code' => ['nullable', 'string', 'max:50'],
+            'bosta_city_id' => ['nullable', 'string', 'max:100'],
+            'bosta_district_id' => ['nullable', 'string', 'max:100'],
         ];
 
         if ($this->input('delivery_method') === 'home') {

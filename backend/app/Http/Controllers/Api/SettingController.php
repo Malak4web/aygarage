@@ -4,12 +4,13 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
+use App\Services\BostaService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 
 class SettingController extends Controller
 {
-    public function index(): JsonResponse
+    public function index(BostaService $bosta): JsonResponse
     {
         $raw = Setting::pluck('value', 'key')->all();
 
@@ -68,6 +69,7 @@ class SettingController extends Controller
             'pickupTimes' => $raw['pickup_times'] ?? 'جاهز النهارده بعد 3 العصر',
             'bookingSlots' => $raw['booking_slots'] ?? [],
             'bookingCapacityPerSlot' => (int) ($raw['booking_capacity_per_slot'] ?? 2),
+            'bostaEnabled' => $bosta->isConfigured(),
         ];
 
         return response()->json($data);

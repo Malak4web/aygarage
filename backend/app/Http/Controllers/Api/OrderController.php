@@ -9,10 +9,12 @@ use App\Models\Coupon;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Setting;
+use App\Services\BostaService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 
 class OrderController extends Controller
@@ -205,11 +207,21 @@ class OrderController extends Controller
                 $discount = $coupon->calculateDiscount($subtotal);
             }
 
-            // Delivery fee calculation using Setting::get()
+            // Delivery fee calculation using per-governorate fee or default Setting::get()
             $deliveryMethod = $request->input('delivery_method');
             $deliveryFee = 0;
             if ($deliveryMethod === 'home') {
                 $deliveryFeeSetting = (int) Setting::get('delivery_fee', 60);
+                $govName = $request->input('governorate');
+                $governorates = Setting::get('governorates', []);
+                if (is_array($governorates) && $govName) {
+                    foreach ($governorates as $gov) {
+                        if (is_array($gov) && ($gov['name'] ?? null) === $govName && isset($gov['delivery_fee']) && is_numeric($gov['delivery_fee'])) {
+                            $deliveryFeeSetting = (int) $gov['delivery_fee'];
+                            break;
+                        }
+                    }
+                }
                 $freeThresholdSetting = (int) Setting::get('free_delivery_threshold', 3000);
                 $deliveryFee = ($subtotal >= $freeThresholdSetting) ? 0 : $deliveryFeeSetting;
             }
@@ -245,6 +257,8 @@ class OrderController extends Controller
                 'area' => $deliveryMethod === 'home' ? $request->input('area') : null,
                 'street' => $deliveryMethod === 'home' ? $request->input('street') : null,
                 'delivery_date' => $deliveryDate,
+                'bosta_city_id' => $deliveryMethod === 'home' ? $request->input('bosta_city_id') : null,
+                'bosta_district_id' => $deliveryMethod === 'home' ? $request->input('bosta_district_id') : null,
             ]);
 
             foreach ($orderItemsData as $itemData) {
@@ -253,6 +267,20 @@ class OrderController extends Controller
 
             return $order;
         });
+
+        // Auto-dispatch to Bosta if enabled in settings (non-blocking)
+        $bosta = app(BostaService::class);
+        if ($order->delivery_method === 'home' && $bosta->isAutoDispatchEnabled()) {
+            try {
+                $bosta->createDelivery($order);
+                $order->refresh();
+            } catch (\Throwable $e) {
+                Log::warning('Auto-dispatch to Bosta failed', [
+                    'order_number' => $order->number,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
 
         $order->load(['items.product.images']);
 

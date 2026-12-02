@@ -44,17 +44,21 @@ const props = defineProps({
   deliveryMethod: {
     type: String,
     default: 'home' // 'home' or 'pickup'
+  },
+  governorate: {
+    type: String,
+    default: null
   }
 })
 
 const cartStore = useCartStore()
 
 const effectiveDeliveryFee = computed(() => {
-  return cartStore.getDeliveryFee(props.deliveryMethod)
+  return cartStore.getDeliveryFee(props.deliveryMethod, props.governorate)
 })
 
 const computedTotal = computed(() => {
-  return cartStore.getTotal(props.deliveryMethod)
+  return cartStore.getTotal(props.deliveryMethod, props.governorate)
 })
 </script>
 

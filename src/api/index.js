@@ -335,6 +335,20 @@ export const api = {
     return res?.data || res || []
   },
 
+  async getBostaLocations() {
+    try {
+      return await request('/bosta/locations')
+    } catch {
+      return { enabled: false, cities: [] }
+    }
+  },
+
+  async trackOrder(number, phone) {
+    const params = new URLSearchParams({ number, phone })
+    const res = await request(`/orders/track?${params.toString()}`)
+    return res?.data || res
+  },
+
   async createBooking(bookingData) {
     const res = await request('/bookings', {
       method: 'POST',

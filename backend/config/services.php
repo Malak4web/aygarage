@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    'bosta' => [
+        'enabled' => env('BOSTA_ENABLED', false),
+        'env' => env('BOSTA_ENV', 'production'),
+        'api_key' => env('BOSTA_API_KEY'),
+        'webhook_secret' => env('BOSTA_WEBHOOK_SECRET'),
+    ],
+
 ];

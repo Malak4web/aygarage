@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\BikeController;
 use App\Http\Controllers\Api\BookingController;
 use App\Http\Controllers\Api\BookingSlotController;
+use App\Http\Controllers\Api\BostaController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\CouponController;
 use App\Http\Controllers\Api\CustomerAddressController;
@@ -29,6 +30,9 @@ Route::get('/bikes/{slug}', [BikeController::class, 'show']);
 Route::get('/services', [ServiceController::class, 'index']);
 Route::get('/booking/slots', [BookingSlotController::class, 'index']);
 Route::post('/coupons/check', [CouponController::class, 'check'])->middleware('throttle:10,1');
+Route::get('/bosta/locations', [BostaController::class, 'locations']);
+Route::get('/orders/track', [BostaController::class, 'trackOrder'])->middleware('throttle:20,1');
+Route::post('/webhooks/bosta', [BostaController::class, 'webhook']);
 
 // Public Auth & Lead Generation (Separate rate limiters per IP)
 Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:register');

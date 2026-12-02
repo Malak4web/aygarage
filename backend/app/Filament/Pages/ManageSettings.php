@@ -3,9 +3,11 @@
 namespace App\Filament\Pages;
 
 use App\Models\Setting;
+use App\Services\BostaService;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -59,6 +61,10 @@ class ManageSettings extends Page
         }
 
         $settings['booking_days_ahead'] = $settings['booking_days_ahead'] ?? 30;
+        $settings['bosta_enabled'] = filter_var($settings['bosta_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $settings['bosta_auto_dispatch'] = filter_var($settings['bosta_auto_dispatch'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $settings['bosta_env'] = $settings['bosta_env'] ?? 'production';
+        $settings['bosta_default_package_type'] = $settings['bosta_default_package_type'] ?? 'SMALL';
 
         $this->form->fill($settings);
     }
@@ -166,10 +172,16 @@ class ManageSettings extends Page
                                         TextInput::make('name')
                                             ->label('اسم المحافظة')
                                             ->required(),
+                                        TextInput::make('delivery_fee')
+                                            ->label('سعر التوصيل للمحافظة (ج.م - اختياري)')
+                                            ->numeric()
+                                            ->minValue(0)
+                                            ->placeholder('يستخدم السعر الأساسي لو فارغ'),
                                         TagsInput::make('areas')
                                             ->label('المناطق المتاحة للتوصيل')
                                             ->placeholder('اكتب اسم المنطقة واضغط Enter')
-                                            ->required(),
+                                            ->required()
+                                            ->columnSpanFull(),
                                     ])
                                     ->columns(2)
                                     ->minItems(1)
@@ -224,6 +236,56 @@ class ManageSettings extends Page
                                     ->numeric(),
                             ])
                             ->columns(2),
+
+                        Tab::make('شحن بوسطة (Bosta)')
+                            ->icon(Heroicon::OutlinedPaperAirplane)
+                            ->schema([
+                                Toggle::make('bosta_enabled')
+                                    ->label('تفعيل الربط مع شركة بوسطة')
+                                    ->default(false),
+                                Toggle::make('bosta_auto_dispatch')
+                                    ->label('إرسال الطلبات لبوسطة تلقائياً فور إنشائها')
+                                    ->helperText('يفضل تركها مغلقة وإرسال الطلب يدوياً بعد التأكيد الهاتفي')
+                                    ->default(false),
+                                Select::make('bosta_env')
+                                    ->label('بيئة التشغيل')
+                                    ->options([
+                                        'production' => 'الإنتاج الحقيقي (Production)',
+                                        'staging' => 'بيئة التجربة (Staging)',
+                                    ])
+                                    ->default('production')
+                                    ->required(),
+                                Select::make('bosta_default_package_type')
+                                    ->label('حجم الطرد الافتراضي')
+                                    ->options([
+                                        'SMALL' => 'صغير (SMALL)',
+                                        'MEDIUM' => 'متوسط (MEDIUM)',
+                                        'LARGE' => 'كبير (LARGE)',
+                                        'Light Bulky' => 'ضخم خفيف (Light Bulky)',
+                                        'Heavy Bulky' => 'ضخم ثقيل (Heavy Bulky)',
+                                    ])
+                                    ->default('SMALL'),
+                                TextInput::make('bosta_api_key')
+                                    ->label('مفتاح بوسطة (API Key)')
+                                    ->password()
+                                    ->revealable()
+                                    ->helperText('من لوحة تحكم بوسطة ← Settings ← API Integration'),
+                                TextInput::make('bosta_webhook_secret')
+                                    ->label('كود تأمين الـ Webhook (اختياري)')
+                                    ->password()
+                                    ->revealable()
+                                    ->helperText('رابط الـ Webhook: ' . url('/api/webhooks/bosta')),
+                                TextInput::make('bosta_pickup_city_id')
+                                    ->label('كود محافظة الاستلام (اختياري)')
+                                    ->placeholder('مثال: EG-01 للقاهرة'),
+                                TextInput::make('bosta_pickup_zone')
+                                    ->label('منطقة الاستلام (اختياري)')
+                                    ->placeholder('مثال: مصر القديمة'),
+                                TextInput::make('bosta_pickup_address')
+                                    ->label('عنوان استلام المندوب من الجراج (اختياري)')
+                                    ->columnSpanFull(),
+                            ])
+                            ->columns(2),
                     ])
                     ->columnSpanFull(),
             ]);
@@ -232,6 +294,25 @@ class ManageSettings extends Page
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('sync_bosta')
+                ->label('مزامنة مناطق بوسطة')
+                ->icon(Heroicon::OutlinedArrowPath)
+                ->color('gray')
+                ->action(function (BostaService $bosta) {
+                    if (! $bosta->isConfigured()) {
+                        Notification::make()
+                            ->title('فعّل بوسطة وأدخل الـ API Key واحفظ الإعدادات أولاً')
+                            ->warning()
+                            ->send();
+                        return;
+                    }
+
+                    $result = $bosta->syncLocations();
+                    Notification::make()
+                        ->title("تمت المزامنة: {$result['cities_count']} محافظة و {$result['districts_count']} منطقة")
+                        ->success()
+                        ->send();
+                }),
             Action::make('save')
                 ->label('حفظ جميع الإعدادات')
                 ->action('save')
@@ -246,8 +327,10 @@ class ManageSettings extends Page
         // Type each field correctly before saving
         foreach ($data as $key => $val) {
             // Strings: phone, whatsapp must remain pure strings
-            if (in_array($key, ['phone', 'whatsapp', 'store_name', 'store_name_en', 'tagline', 'announcement', 'delivery_estimate_days', 'return_policy_note', 'hero_kit_discount'])) {
+            if (in_array($key, ['phone', 'whatsapp', 'store_name', 'store_name_en', 'tagline', 'announcement', 'delivery_estimate_days', 'return_policy_note', 'hero_kit_discount', 'bosta_env', 'bosta_default_package_type', 'bosta_api_key', 'bosta_webhook_secret', 'bosta_pickup_city_id', 'bosta_pickup_zone', 'bosta_pickup_address'])) {
                 $typedVal = is_null($val) ? null : (string) $val;
+            } elseif (in_array($key, ['bosta_enabled', 'bosta_auto_dispatch'])) {
+                $typedVal = (bool) $val;
             } elseif (in_array($key, ['delivery_fee', 'free_delivery_threshold', 'delivery_days_count', 'booking_capacity_per_slot', 'booking_days_ahead', 'return_days', 'hero_kit_price', 'total_inspected_bikes'])) {
                 $typedVal = is_numeric($val) ? (int) $val : 0;
             } elseif (is_array($val)) {

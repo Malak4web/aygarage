@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Services\BostaService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -54,6 +55,15 @@ class OrderResource extends JsonResource
                 'area' => $this->area,
                 'address' => $this->street,
                 'street' => $this->street,
+            ],
+            'bosta' => [
+                'trackingNumber' => $this->bosta_tracking_number,
+                'state' => $this->bosta_state,
+                'stateLabel' => BostaService::translateState($this->bosta_state),
+                'trackingUrl' => $this->bosta_tracking_number
+                    ? "https://bosta.co/en-eg/tracking-shipments?shipment-number={$this->bosta_tracking_number}"
+                    : null,
+                'syncedAt' => $this->bosta_synced_at?->toIso8601String(),
             ],
             'items' => OrderItemResource::collection($this->whenLoaded('items')),
         ];
