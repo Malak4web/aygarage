@@ -12,6 +12,7 @@ class UsedBike extends Model
     use HasFactory;
 
     protected $fillable = [
+        'user_id',
         'slug',
         'bike_model_code',
         'model_name',
@@ -27,6 +28,8 @@ class UsedBike extends Model
         'notes',
         'specs',
         'status',
+        'approval_status',
+        'seller_phone',
         'sold_count',
     ];
 
@@ -41,6 +44,11 @@ class UsedBike extends Model
             'sold_count' => 'integer',
             'specs' => 'array',
         ];
+    }
+
+    public function seller(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
     }
 
     public function bikeModel(): BelongsTo

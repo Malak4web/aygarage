@@ -6,6 +6,7 @@ use App\Models\Booking;
 use App\Models\BookingDayOverride;
 use App\Models\Category;
 use App\Models\FinancialTransaction;
+use App\Models\ListingPackage;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\Service;
@@ -13,6 +14,7 @@ use App\Models\Setting;
 use App\Models\Technician;
 use App\Models\User;
 use App\Models\UserBike;
+use App\Models\UserSubscription;
 use App\Models\WorkOrder;
 use App\Services\AccountingService;
 use Carbon\Carbon;
@@ -369,5 +371,88 @@ class WorkshopAndAccountingTest extends TestCase
         $this->assertSame('available', $dayEntry['status']);
         $this->assertTrue($dayEntry['isCustom']);
         $this->assertSame(3, $dayEntry['availableSlots']); // 14:00, 16:00, 17:00
+    }
+
+    public function test_user_can_add_one_free_listing_then_must_subscribe_to_admin_package(): void
+    {
+        Storage::fake('public');
+
+        $user = User::factory()->create([
+            'name' => 'بائع تجريبي',
+            'phone' => '01077778888',
+            'role' => 'customer',
+        ]);
+
+        $category = Category::create([
+            'slug' => 'accessories',
+            'name' => 'إكسسوارات',
+            'sort' => 1,
+            'is_active' => true,
+        ]);
+
+        $package = ListingPackage::create([
+            'name' => 'باقة 5 إعلانات',
+            'price' => 150,
+            'max_listings' => 5,
+            'duration_days' => 30,
+            'is_active' => true,
+        ]);
+
+        // 1. First listing (free) succeeds
+        $first = $this->actingAs($user)->postJson('/api/me/listings/bike', [
+            'model_name' => 'Zontes ZT350-T',
+            'year' => 2024,
+            'km' => 8000,
+            'price' => 145000,
+        ]);
+        $first->assertCreated()
+            ->assertJsonPath('quota.usedCount', 1)
+            ->assertJsonPath('quota.canCreate', false);
+
+        // 2. Second listing without package is blocked (402 requiresPackage)
+        $blocked = $this->actingAs($user)->postJson('/api/me/listings/product', [
+            'name' => 'خوذة أصلية',
+            'brand' => 'MT',
+            'category_id' => $category->id,
+            'price' => 2500,
+        ]);
+        $blocked->assertStatus(402)
+            ->assertJsonPath('requiresPackage', true);
+
+        // 3. User subscribes to admin package with receipt
+        $receipt = UploadedFile::fake()->create('sub.jpg', 80, 'image/jpeg');
+        $subRes = $this->actingAs($user)->post('/api/me/subscriptions', [
+            'listing_package_id' => $package->id,
+            'payment_method' => 'vodafone_cash',
+            'payment_receipt' => $receipt,
+        ], ['Accept' => 'application/json']);
+        $subRes->assertCreated()
+            ->assertJsonPath('data.status', 'pending');
+
+        // 4. Admin activates subscription -> unlocks quota + records accounting revenue
+        $sub = UserSubscription::first();
+        $sub->update([
+            'status' => 'active',
+            'starts_at' => now(),
+            'ends_at' => now()->addDays(30),
+        ]);
+
+        $this->assertDatabaseHas('financial_transactions', [
+            'source_type' => 'subscription',
+            'source_id' => $sub->id,
+            'amount' => 150.00,
+        ]);
+
+        // 5. Second listing now succeeds!
+        $second = $this->actingAs($user)->postJson('/api/me/listings/product', [
+            'name' => 'خوذة أصلية',
+            'brand' => 'MT',
+            'category_id' => $category->id,
+            'price' => 2500,
+        ]);
+        $second->assertCreated()
+            ->assertJsonPath('quota.usedCount', 2)
+            ->assertJsonPath('quota.totalLimit', 6)
+            ->assertJsonPath('quota.remainingCount', 4);
     }
 }

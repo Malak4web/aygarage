@@ -377,5 +377,41 @@ export const api = {
       method: 'POST'
     })
     return res?.data || res
+  },
+
+  // --- User Listings & Subscription Packages ---
+  async getListingPackages() {
+    return await request('/listing-packages')
+  },
+
+  async getMyListings() {
+    return await request('/me/listings')
+  },
+
+  async createUserProduct(formData) {
+    return await request('/me/listings/product', {
+      method: 'POST',
+      body: formData
+    })
+  },
+
+  async createUserBikeListing(formData) {
+    return await request('/me/listings/bike', {
+      method: 'POST',
+      body: formData
+    })
+  },
+
+  async deleteUserListing(type, id) {
+    return await request(`/me/listings/${encodeURIComponent(type)}/${id}`, {
+      method: 'DELETE'
+    })
+  },
+
+  async subscribeToPackage(formData) {
+    return await request('/me/subscriptions', {
+      method: 'POST',
+      body: formData
+    })
   }
 }

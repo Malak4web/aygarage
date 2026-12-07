@@ -14,6 +14,7 @@ class Product extends Model
     use HasPricingBreakdown;
 
     protected $fillable = [
+        'user_id',
         'slug',
         'name',
         'brand',
@@ -42,6 +43,8 @@ class Product extends Model
         'specs',
         'fits',
         'is_active',
+        'approval_status',
+        'seller_phone',
     ];
 
     protected function casts(): array
@@ -62,6 +65,11 @@ class Product extends Model
             'is_weekly_offer' => 'boolean',
             'is_active' => 'boolean',
         ];
+    }
+
+    public function seller(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
     }
 
     public function category(): BelongsTo

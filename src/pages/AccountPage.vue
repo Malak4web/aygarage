@@ -35,7 +35,7 @@
       </aside>
 
       <!-- Main Content Area -->
-      <main class="acc-main">
+      <section class="acc-main">
         <div v-if="loading" style="padding: 40px; text-align: center; color: var(--mu);">
           <p>جاري تحميل بيانات الحساب...</p>
         </div>
@@ -50,8 +50,11 @@
         </div>
 
         <template v-else>
+          <!-- 0. My Listings & Packages Tab -->
+          <MyListingsTab v-if="activeTab === 'listings'" />
+
           <!-- 1. My Bikes Tab -->
-          <div v-if="activeTab === 'bikes'">
+          <div v-else-if="activeTab === 'bikes'">
             <div class="sec-head">
               <h1>موتوسيكلاتي</h1>
               <button type="button" class="btn o sm" @click="showAddBikeModal = true">
@@ -561,7 +564,7 @@
             </div>
           </div>
         </template>
-      </main>
+      </section>
     </div>
 
     <!-- Add Bike Modal -->
@@ -678,6 +681,7 @@ import ProductRow from '@/components/common/ProductRow.vue'
 import EmptyState from '@/components/common/EmptyState.vue'
 import FormField from '@/components/common/FormField.vue'
 import AppIcon from '@/components/common/AppIcon.vue'
+import MyListingsTab from '@/components/account/MyListingsTab.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -779,6 +783,7 @@ const breadcrumbItems = [
 
 const tabs = [
   { id: 'bikes', label: 'موتوسيكلاتي', icon: 'bike' },
+  { id: 'listings', label: 'إعلاناتي وباقاتي', icon: 'box' },
   { id: 'bookings', label: 'حجوزاتي', icon: 'wrench' },
   { id: 'history', label: 'سجل الصيانة', icon: 'wrench' },
   { id: 'orders', label: 'طلباتي', icon: 'box' },
