@@ -152,7 +152,18 @@
                 <label for="new-bk-model">الموديل</label>
                 <select id="new-bk-model" v-model="newBikeModel" class="form-select-full">
                   <option v-for="m in storeConfig.models" :key="m" :value="m">{{ m }}</option>
+                  <option value="__other__">موديل آخر (اكتب اسم الموديل)</option>
                 </select>
+              </div>
+              <div v-if="newBikeModel === '__other__'" class="fld">
+                <label for="new-bk-custom-model">اكتب اسم وموديل الموتوسيكل *</label>
+                <input
+                  id="new-bk-custom-model"
+                  v-model="newBikeCustomModel"
+                  type="text"
+                  class="form-input-full"
+                  placeholder="مثال: Benelli VLM 200 أو Honda CBR"
+                />
               </div>
               <div class="fld">
                 <label for="new-bk-year">سنة الصنع</label>
@@ -209,7 +220,17 @@
                 <option v-for="m in storeConfig.models" :key="m" :value="m">
                   {{ m }}
                 </option>
+                <option value="__other__">موديل آخر (اكتب اسم الموديل)</option>
               </select>
+            </FormField>
+            <FormField v-if="customModel === '__other__'" label="اكتب اسم وموديل الموتوسيكل *" id="booking-custom-other-model">
+              <input
+                id="booking-custom-other-model"
+                type="text"
+                v-model="customOtherModel"
+                placeholder="مثال: Benelli VLM 200 أو Haojue"
+                class="form-input-full"
+              />
             </FormField>
             <FormField label="قراءة العداد الحالية (كم)" id="booking-custom-odo">
               <input
@@ -498,10 +519,12 @@ const handleQuickLogin = async () => {
 // --- Bike Selection & Quick Add Bike ---
 const bikeChoice = ref('custom')
 const customModel = ref('ZT350-T')
+const customOtherModel = ref('')
 const customOdo = ref('')
 
 const showNewBikeForm = ref(false)
 const newBikeModel = ref(storeConfig.models?.[0] || 'ZT350-T')
+const newBikeCustomModel = ref('')
 const newBikeYear = ref(storeConfig.years?.[0] || 2025)
 const newBikePlate = ref('')
 const newBikeOdo = ref('')
@@ -519,6 +542,13 @@ const syncDefaultBikeChoice = () => {
 const handleSaveNewBike = async () => {
   if (savingNewBike.value) return
   newBikeError.value = ''
+  const resolvedModel = newBikeModel.value === '__other__'
+    ? newBikeCustomModel.value.trim()
+    : newBikeModel.value
+  if (!resolvedModel) {
+    newBikeError.value = 'يرجى كتابة اسم وموديل الموتوسيكل'
+    return
+  }
   if (!newBikePlate.value.trim()) {
     newBikeError.value = 'يرجى إدخال رقم اللوحة'
     return
@@ -526,7 +556,8 @@ const handleSaveNewBike = async () => {
   savingNewBike.value = true
   try {
     const added = await userStore.addBike({
-      bike_model_code: newBikeModel.value,
+      bikeModelCode: resolvedModel,
+      model: resolvedModel,
       year: Number(newBikeYear.value),
       plate: newBikePlate.value.trim(),
       odometer: Number(newBikeOdo.value || 0)
@@ -535,6 +566,7 @@ const handleSaveNewBike = async () => {
       bikeChoice.value = added.id
     }
     showNewBikeForm.value = false
+    newBikeCustomModel.value = ''
     newBikePlate.value = ''
     newBikeOdo.value = ''
   } catch (err) {
@@ -719,17 +751,29 @@ onMounted(async () => {
   }
 })
 
+const resolvedCustomModel = computed(() => {
+  if (customModel.value === '__other__') {
+    return customOtherModel.value.trim()
+  }
+  return customModel.value
+})
+
 const selectedBikeTitle = computed(() => {
   if (bikeChoice.value !== 'custom') {
     const found = userStore.userBikes?.find((b) => b.id === bikeChoice.value)
     if (found) return `${found.model} · ${found.year}`
   }
-  return customModel.value
+  return resolvedCustomModel.value || 'موتوسيكل آخر'
 })
 
 const handleConfirmBooking = async () => {
   if (isSubmitting.value) return
   bookingError.value = ''
+
+  if (bikeChoice.value === 'custom' && !resolvedCustomModel.value) {
+    bookingError.value = 'يرجى كتابة اسم وموديل الموتوسيكل'
+    return
+  }
 
   if (depositRequired.value && !receiptFile.value) {
     bookingError.value = 'يرجى إرفاق صورة إيصال التحويل لإثبات جدية الحجز'
@@ -745,7 +789,7 @@ const handleConfirmBooking = async () => {
       if (bikeChoice.value !== 'custom') {
         fd.append('user_bike_id', String(bikeChoice.value))
       } else {
-        fd.append('custom_model', customModel.value)
+        fd.append('custom_model', resolvedCustomModel.value)
         if (customOdo.value) fd.append('odometer', String(Number(customOdo.value)))
       }
       fd.append('date', selectedDay.value.dateString)
@@ -758,7 +802,7 @@ const handleConfirmBooking = async () => {
       payload = {
         service_id: selectedService.value.id,
         user_bike_id: bikeChoice.value !== 'custom' ? bikeChoice.value : null,
-        custom_model: bikeChoice.value === 'custom' ? customModel.value : null,
+        custom_model: bikeChoice.value === 'custom' ? resolvedCustomModel.value : null,
         odometer: bikeChoice.value === 'custom' ? (customOdo.value ? Number(customOdo.value) : null) : null,
         date: selectedDay.value.dateString,
         time: selectedTime.value,

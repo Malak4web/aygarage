@@ -15,10 +15,18 @@ class UserBikeRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        $rawCode = $this->input('bikeModelCode') ?: $this->input('model');
-        if ($rawCode) {
-            $cleanCode = preg_replace('/^Zontes\s+/i', '', trim($rawCode));
-            $this->merge(['bikeModelCode' => $cleanCode]);
+        $rawCode = $this->input('bikeModelCode')
+            ?: $this->input('bike_model_code')
+            ?: $this->input('model')
+            ?: $this->input('model_name');
+
+        if (is_string($rawCode) && trim($rawCode) !== '') {
+            $trimmed = trim($rawCode);
+            $cleanCode = preg_replace('/^Zontes\s+/i', '', $trimmed);
+            $this->merge([
+                'bikeModelCode' => $cleanCode,
+                'model' => $this->input('model') ?: $trimmed,
+            ]);
         }
 
         if ($this->has('odo') && !$this->has('odometer')) {
@@ -35,7 +43,7 @@ class UserBikeRequest extends FormRequest
         $isCreate = $this->isMethod('post');
 
         return [
-            'bikeModelCode' => [$isCreate ? 'required' : 'sometimes', 'string', 'exists:bike_models,code'],
+            'bikeModelCode' => [$isCreate ? 'required' : 'sometimes', 'string', 'max:100'],
             'model' => ['nullable', 'string', 'max:100'],
             'year' => ['sometimes', 'required', 'integer', 'min:1990', 'max:2030'],
             'plate' => ['nullable', 'string', 'max:50'],

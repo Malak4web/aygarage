@@ -21,14 +21,15 @@ class CustomerBikeController extends Controller
     public function store(UserBikeRequest $request): JsonResponse
     {
         $user = $request->user();
-        $cleanModelCode = $request->input('bikeModelCode');
-        $bikeModel = BikeModel::where('code', $cleanModelCode)->firstOrFail();
+        $cleanModelCode = trim((string) $request->input('bikeModelCode'));
+        $bikeModel = BikeModel::where('code', $cleanModelCode)->first();
+        $customName = trim((string) ($request->input('model') ?: $cleanModelCode));
 
         $licenseUntil = $request->input('licenseUntil') ?: $request->input('license_until');
 
         $bike = $user->bikes()->create([
-            'bike_model_code' => $bikeModel->code,
-            'model_name' => $bikeModel->name ?: ('Zontes ' . $bikeModel->code),
+            'bike_model_code' => $bikeModel ? $bikeModel->code : mb_substr($cleanModelCode, 0, 50),
+            'model_name' => $bikeModel ? ($bikeModel->name ?: ('Zontes ' . $bikeModel->code)) : $customName,
             'year' => (int) $request->input('year', date('Y')),
             'plate' => $request->input('plate'),
             'odometer' => (int) $request->input('odometer', 0),
@@ -46,9 +47,11 @@ class CustomerBikeController extends Controller
 
         $data = [];
         if ($request->has('bikeModelCode')) {
-            $bikeModel = BikeModel::where('code', $request->input('bikeModelCode'))->firstOrFail();
-            $data['bike_model_code'] = $bikeModel->code;
-            $data['model_name'] = $bikeModel->name ?: ('Zontes ' . $bikeModel->code);
+            $cleanModelCode = trim((string) $request->input('bikeModelCode'));
+            $bikeModel = BikeModel::where('code', $cleanModelCode)->first();
+            $customName = trim((string) ($request->input('model') ?: $cleanModelCode));
+            $data['bike_model_code'] = $bikeModel ? $bikeModel->code : mb_substr($cleanModelCode, 0, 50);
+            $data['model_name'] = $bikeModel ? ($bikeModel->name ?: ('Zontes ' . $bikeModel->code)) : $customName;
         }
         if ($request->has('year')) {
             $data['year'] = (int) $request->input('year');

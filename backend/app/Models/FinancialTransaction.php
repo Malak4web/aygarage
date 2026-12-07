@@ -70,7 +70,7 @@ class FinancialTransaction extends Model
     {
         static::creating(function (FinancialTransaction $trx) {
             if (empty($trx->reference_number)) {
-                $trx->reference_number = 'TRX-TMP-' . (string) Str::uuid();
+                $trx->reference_number = 'TRX-TMP-' . Str::random(12);
             }
             if (empty($trx->transaction_date)) {
                 $trx->transaction_date = now()->toDateString();

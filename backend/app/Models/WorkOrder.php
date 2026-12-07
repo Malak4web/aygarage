@@ -95,7 +95,7 @@ class WorkOrder extends Model
     {
         static::creating(function (WorkOrder $wo) {
             if (empty($wo->number)) {
-                $wo->number = 'WO-TMP-' . (string) Str::uuid();
+                $wo->number = 'WO-TMP-' . Str::random(12);
             }
             if (empty($wo->checked_in_at)) {
                 $wo->checked_in_at = now();

@@ -89,16 +89,6 @@
           required
         />
 
-        <div class="form-fld">
-          <label for="reg-bike">موديل موتوسيكلك (اختياري)</label>
-          <select id="reg-bike" v-model="bikeModel" class="auth-select">
-            <option value="">اختر الموديل</option>
-            <option v-for="m in storeConfig.models" :key="m" :value="m">
-              {{ m }}
-            </option>
-          </select>
-        </div>
-
         <button type="submit" class="btn full auth-btn" :disabled="isSubmitting">
           {{ isSubmitting ? 'جاري إنشاء الحساب...' : 'إنشاء حساب وتأكيد' }}
         </button>
@@ -125,7 +115,6 @@ const mode = ref('login')
 const name = ref('')
 const phone = ref('')
 const password = ref('')
-const bikeModel = ref('')
 const isSubmitting = ref(false)
 const errorMessage = ref('')
 const formErrors = ref({})
@@ -201,8 +190,7 @@ const handleRegister = async () => {
     await userStore.register({
       name: trimmedName,
       phone: normPhone,
-      password: password.value,
-      bikeModel: bikeModel.value || undefined
+      password: password.value
     })
     toastStore.show('تم إنشاء حسابك بنجاح!', 'success')
     redirectAfterAuth()
