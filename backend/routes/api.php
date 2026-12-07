@@ -30,6 +30,7 @@ Route::get('/bikes', [BikeController::class, 'index']);
 Route::get('/bikes/{slug}', [BikeController::class, 'show']);
 Route::get('/services', [ServiceController::class, 'index']);
 Route::get('/booking/slots', [BookingSlotController::class, 'index']);
+Route::get('/booking/calendar', [BookingSlotController::class, 'calendar']);
 Route::post('/coupons/check', [CouponController::class, 'check'])->middleware('throttle:10,1');
 Route::get('/bosta/locations', [BostaController::class, 'locations']);
 Route::get('/orders/track', [BostaController::class, 'trackOrder'])->middleware('throttle:20,1');

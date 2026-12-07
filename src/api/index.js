@@ -182,10 +182,14 @@ export const api = {
     return await request('/services')
   },
 
-  // --- Booking Slots ---
+  // --- Booking Slots & Calendar ---
   async getSlots(date) {
     const res = await request(`/booking/slots?date=${encodeURIComponent(date)}`)
     return res?.data || res || []
+  },
+
+  async getBookingCalendar(month) {
+    return await request(`/booking/calendar?month=${encodeURIComponent(month)}`)
   },
 
   // --- Service History (Account) ---

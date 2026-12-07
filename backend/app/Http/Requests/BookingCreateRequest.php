@@ -35,7 +35,10 @@ class BookingCreateRequest extends FormRequest
         $time = $this->input('time');
         if (is_string($time)) {
             $time = trim($time);
-            $slots = BookingSchedule::getSlots();
+            $dateInput = $this->input('date');
+            $slots = (is_string($dateInput) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $dateInput))
+                ? BookingSchedule::getForDate($dateInput)['slots']
+                : BookingSchedule::getSlots();
             foreach ($slots as $s) {
                 if (! is_array($s) || ! isset($s['time']) || ! is_string($s['time'])) {
                     continue;
@@ -104,11 +107,15 @@ class BookingCreateRequest extends FormRequest
                 }
             }
 
-            // 2. Validate time is a valid, open slot in BookingSchedule
+            // 2. Validate time & day against BookingSchedule (including per-day overrides)
+            $date = $this->input('date');
             $time = $this->input('time');
+            $dayConfig = (is_string($date) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $date))
+                ? BookingSchedule::getForDate($date)
+                : ['is_closed' => false, 'slots' => BookingSchedule::getSlots()];
+
             if (is_string($time)) {
-                $slots = BookingSchedule::getSlots();
-                $matchedSlot = collect($slots)->first(function ($s) use ($time) {
+                $matchedSlot = collect($dayConfig['slots'])->first(function ($s) use ($time) {
                     return is_array($s) && (($s['time'] ?? '') === $time || ($s['label'] ?? '') === $time);
                 });
 
@@ -117,8 +124,7 @@ class BookingCreateRequest extends FormRequest
                 }
             }
 
-            // 3. Validate date is within booking window (today through 30 days) and not Friday (Item 2)
-            $date = $this->input('date');
+            // 3. Validate date is within booking window and not closed
             if (is_string($date) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $date)) {
                 try {
                     $targetDate = Carbon::createFromFormat('Y-m-d', $date, 'Africa/Cairo')->startOfDay();
@@ -130,8 +136,8 @@ class BookingCreateRequest extends FormRequest
                         $validator->errors()->add('date', 'الميعاد المختار قد مضى بالفعل، يرجى اختيار موعد قادم');
                     } elseif ($targetDate->gt($maxDate)) {
                         $validator->errors()->add('date', "تاريخ الحجز يتجاوز الحد الأقصى المسموح به للحجز ({$daysAhead} يوماً)");
-                    } elseif ($targetDate->isFriday()) {
-                        $validator->errors()->add('date', 'الجراج إجازة يوم الجمعة، يرجى اختيار يوم آخر');
+                    } elseif ($dayConfig['is_closed']) {
+                        $validator->errors()->add('date', $targetDate->isFriday() ? 'الجراج إجازة يوم الجمعة، يرجى اختيار يوم آخر' : 'هذا اليوم مغلق للحجز، يرجى اختيار يوم آخر');
                     }
                 } catch (\Throwable $e) {
                     $validator->errors()->add('date', 'تاريخ الحجز غير صالح');

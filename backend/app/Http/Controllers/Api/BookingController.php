@@ -9,6 +9,7 @@ use App\Models\Booking;
 use App\Models\Service;
 use App\Models\Setting;
 use App\Models\WorkOrder;
+use App\Support\BookingSchedule;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -52,16 +53,19 @@ class BookingController extends Controller
             ], 422);
         }
 
-        if (Carbon::parse($date)->isFriday()) {
+        $dayConfig = BookingSchedule::getForDate($date);
+        if ($dayConfig['is_closed']) {
             return response()->json([
-                'message' => 'الجراج إجازة يوم الجمعة، يرجى اختيار يوم آخر',
-                'errors' => ['date' => ['الجراج إجازة يوم الجمعة']],
+                'message' => Carbon::parse($date)->isFriday()
+                    ? 'الجراج إجازة يوم الجمعة، يرجى اختيار يوم آخر'
+                    : 'هذا اليوم مغلق للحجز، يرجى اختيار يوم آخر',
+                'errors' => ['date' => ['هذا اليوم مغلق للحجز']],
             ], 422);
         }
 
         // 2. Concurrency & capacity check inside transaction with 3 retry attempts on deadlock
-        $booking = DB::transaction(function () use ($request, $date, $time) {
-            $capacity = (int) Setting::get('booking_capacity_per_slot', 2);
+        $booking = DB::transaction(function () use ($request, $date, $time, $dayConfig) {
+            $capacity = (int) $dayConfig['capacity'];
 
             $bookedCount = Booking::whereDate('date', $date)
                 ->where(function ($q) use ($time) {

@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Booking;
+use App\Models\BookingDayOverride;
 use App\Models\Category;
 use App\Models\FinancialTransaction;
 use App\Models\Order;
@@ -331,5 +332,42 @@ class WorkshopAndAccountingTest extends TestCase
 
         $cancelBlocked = $this->actingAs($user)->postJson("/api/me/bookings/{$soonBooking->number}/cancel");
         $cancelBlocked->assertStatus(422);
+    }
+
+    public function test_per_day_calendar_override_controls_slots_and_monthly_calendar(): void
+    {
+        $target = Carbon::now('Africa/Cairo')->addDays(4);
+        if ($target->isFriday()) {
+            $target->addDay();
+        }
+        $dateStr = $target->toDateString();
+
+        BookingDayOverride::create([
+            'date' => $dateStr,
+            'is_closed' => false,
+            'start_time' => '14:00',
+            'end_time' => '17:00',
+            'slot_duration' => 60,
+            'capacity_per_slot' => 4,
+            'closed_slots' => ['15:00'],
+            'note' => 'مواعيد خاصة لليوم',
+        ]);
+
+        $slotsRes = $this->getJson('/api/booking/slots?date=' . $dateStr);
+        $slotsRes->assertOk()
+            ->assertJsonPath('isCustom', true)
+            ->assertJsonPath('note', 'مواعيد خاصة لليوم')
+            ->assertJsonPath('data.0.time', '14:00')
+            ->assertJsonPath('data.0.capacity', 4)
+            ->assertJsonPath('data.1.time', '15:00')
+            ->assertJsonPath('data.1.available', false);
+
+        $calRes = $this->getJson('/api/booking/calendar?month=' . $target->format('Y-m'));
+        $calRes->assertOk();
+        $dayEntry = collect($calRes->json('days'))->firstWhere('date', $dateStr);
+        $this->assertNotNull($dayEntry);
+        $this->assertSame('available', $dayEntry['status']);
+        $this->assertTrue($dayEntry['isCustom']);
+        $this->assertSame(3, $dayEntry['availableSlots']); // 14:00, 16:00, 17:00
     }
 }

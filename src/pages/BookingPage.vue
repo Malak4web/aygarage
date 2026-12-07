@@ -268,61 +268,124 @@
           </div>
         </div>
 
-        <!-- Step 3: Date and Time -->
+        <!-- Step 3: Modern Interactive Monthly Calendar + Time Slots -->
         <div class="box">
           <div class="date-header">
             <h3>3. اليوم والميعاد المتاح</h3>
-            <span class="month-label">{{ currentMonthLabel }}</span>
+            <div class="cal-nav">
+              <button
+                type="button"
+                class="cal-nav-btn"
+                aria-label="الشهر السابق"
+                :disabled="!canGoPrevMonth"
+                @click="shiftCalendarMonth(-1)"
+              >
+                ‹
+              </button>
+              <span class="month-label">{{ calendarMonthLabel }}</span>
+              <button
+                type="button"
+                class="cal-nav-btn"
+                aria-label="الشهر التالي"
+                @click="shiftCalendarMonth(1)"
+              >
+                ›
+              </button>
+            </div>
           </div>
 
-          <div class="days" role="group" aria-label="الأيام المتاحة">
-            <button
-              v-for="day in days"
-              :key="day.dateString"
-              type="button"
-              class="day-slot"
-              :class="{
-                on: selectedDay.dateString === day.dateString,
-                off: day.off
-              }"
-              :disabled="day.off"
-              :aria-pressed="selectedDay.dateString === day.dateString"
-              @click="!day.off && (selectedDay = day)"
-            >
-              <span>{{ day.name }}</span>
-              <b>{{ day.num }}</b>
-              <small>{{ day.off ? 'إجازة' : day.month }}</small>
-            </button>
-          </div>
+          <div class="modern-cal-wrap">
+            <!-- Calendar Month Grid -->
+            <div class="cal-box">
+              <div class="cal-weekdays">
+                <span>سبت</span>
+                <span>أحد</span>
+                <span>اثنين</span>
+                <span>ثلاثاء</span>
+                <span>أربعاء</span>
+                <span>خميس</span>
+                <span>جمعة</span>
+              </div>
 
-          <div v-if="slotsLoading" class="slots-state">
-            جاري تحميل المواعيد المتاحة...
-          </div>
-          <div v-else-if="slotsError" class="slots-state">
-            <p style="color: var(--sale); margin-bottom: 8px;">{{ slotsError }}</p>
-            <button type="button" class="btn sm o" @click="loadSlots(selectedDay.dateString)">إعادة المحاولة</button>
-          </div>
-          <div v-else-if="timeSlots.length === 0" class="slots-state">
-            لا توجد مواعيد متاحة في هذا اليوم، اختر يوماً آخر.
-          </div>
-          <div v-else class="times" role="group" aria-label="الأوقات المتاحة">
-            <button
-              v-for="slot in timeSlots"
-              :key="slot.time || slot.val"
-              type="button"
-              class="time-slot"
-              :class="{
-                on: selectedTime === slot.val,
-                off: slot.off
-              }"
-              :disabled="slot.off"
-              :aria-pressed="selectedTime === slot.val"
-              @click="!slot.off && (selectedTime = slot.val)"
-            >
-              <span class="slot-time-lbl">{{ slot.val }}</span>
-              <small v-if="!slot.off && slot.remaining > 0" class="slot-cap">متاح ({{ slot.remaining }})</small>
-              <small v-else class="slot-cap">غير متاح</small>
-            </button>
+              <div v-if="calendarLoading" class="cal-grid cal-loading">
+                <div v-for="i in 28" :key="i" class="cal-cell-skel"></div>
+              </div>
+              <div v-else class="cal-grid" role="grid" aria-label="تقويم الحجز">
+                <template v-for="(cell, idx) in calendarCells" :key="cell ? cell.date : `blank-${idx}`">
+                  <div v-if="!cell" class="cal-cell-blank"></div>
+                  <button
+                    v-else
+                    type="button"
+                    class="cal-cell"
+                    :class="{
+                      on: selectedDay.dateString === cell.date,
+                      available: cell.status === 'available',
+                      full: cell.status === 'full',
+                      closed: cell.status === 'closed',
+                      disabled: cell.status === 'disabled'
+                    }"
+                    :disabled="cell.status !== 'available'"
+                    :aria-pressed="selectedDay.dateString === cell.date"
+                    :title="cell.note || (cell.status === 'closed' ? 'مغلق / إجازة' : cell.status === 'full' ? 'ممتلئ' : 'متاح للحجز')"
+                    @click="selectCalendarDay(cell)"
+                  >
+                    <span class="cal-day-num">{{ cell.day }}</span>
+                    <span
+                      class="cal-dot"
+                      :class="{
+                        green: cell.status === 'available',
+                        amber: cell.status === 'full',
+                        red: cell.status === 'closed'
+                      }"
+                    ></span>
+                  </button>
+                </template>
+              </div>
+
+              <div class="cal-legend">
+                <span><i class="cal-dot green"></i> متاح</span>
+                <span><i class="cal-dot amber"></i> ممتلئ</span>
+                <span><i class="cal-dot red"></i> مغلق / إجازة</span>
+              </div>
+            </div>
+
+            <!-- Slots Panel for Selected Date -->
+            <div class="slots-panel">
+              <div class="slots-panel-head">
+                <b>{{ selectedDay.name }} {{ selectedDay.num }} {{ selectedDay.month }}</b>
+                <span v-if="selectedDayNote" class="day-note-badge">{{ selectedDayNote }}</span>
+              </div>
+
+              <div v-if="slotsLoading" class="slots-state">
+                جاري تحميل المواعيد المتاحة...
+              </div>
+              <div v-else-if="slotsError" class="slots-state">
+                <p style="color: var(--sale); margin-bottom: 8px;">{{ slotsError }}</p>
+                <button type="button" class="btn sm o" @click="loadSlots(selectedDay.dateString)">إعادة المحاولة</button>
+              </div>
+              <div v-else-if="timeSlots.length === 0 || timeSlots.every(s => s.off)" class="slots-state">
+                لا توجد مواعيد متاحة في هذا اليوم، اختر يوماً آخر من الكالندر.
+              </div>
+              <div v-else class="times" role="group" aria-label="الأوقات المتاحة">
+                <button
+                  v-for="slot in timeSlots"
+                  :key="slot.time || slot.val"
+                  type="button"
+                  class="time-slot"
+                  :class="{
+                    on: selectedTime === slot.val,
+                    off: slot.off
+                  }"
+                  :disabled="slot.off"
+                  :aria-pressed="selectedTime === slot.val"
+                  @click="!slot.off && (selectedTime = slot.val)"
+                >
+                  <span class="slot-time-lbl">{{ slot.val }}</span>
+                  <small v-if="!slot.off && slot.remaining > 0" class="slot-cap">متاح ({{ slot.remaining }})</small>
+                  <small v-else class="slot-cap">غير متاح</small>
+                </button>
+              </div>
+            </div>
           </div>
 
           <!-- Optional notes -->
@@ -607,36 +670,88 @@ const loadServices = async () => {
   }
 }
 
-// --- Days & Dynamic Slots ---
-const generateUpcomingDays = () => {
-  const dayNames = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت']
-  const totalDays = Math.min(14, Math.max(7, Number(storeConfig.bookingDaysAhead || 14)))
-  const result = []
-  const today = new Date()
-  for (let i = 0; i < totalDays; i++) {
-    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i)
-    const dayOfWeek = d.getDay()
-    const year = d.getFullYear()
-    const month = String(d.getMonth() + 1).padStart(2, '0')
-    const day = String(d.getDate()).padStart(2, '0')
-    result.push({
-      dateString: `${year}-${month}-${day}`,
-      name: dayNames[dayOfWeek],
-      num: d.getDate(),
-      month: d.toLocaleDateString('ar-EG-u-nu-latn', { month: 'short' }),
-      off: dayOfWeek === 5
-    })
+// --- Interactive Monthly Calendar & Dynamic Slots ---
+const dayNamesAr = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت']
+
+const formatDayObj = (dateStr) => {
+  const [y, m, d] = dateStr.split('-').map(Number)
+  const dt = new Date(y, m - 1, d)
+  return {
+    dateString: dateStr,
+    name: dayNamesAr[dt.getDay()],
+    num: dt.getDate(),
+    month: dt.toLocaleDateString('ar-EG-u-nu-latn', { month: 'long' }),
+    off: dt.getDay() === 5
   }
-  return result
 }
 
-const days = ref(generateUpcomingDays())
-const selectedDay = ref(days.value.find((d) => !d.off) || days.value[0])
+const todayDate = new Date()
+const initialMonthKey = `${todayDate.getFullYear()}-${String(todayDate.getMonth() + 1).padStart(2, '0')}`
+const calendarMonth = ref(initialMonthKey)
+const calendarDays = ref([])
+const calendarLoading = ref(false)
+const selectedDayNote = ref('')
 
-const currentMonthLabel = computed(() => {
-  const now = new Date()
-  return now.toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric' })
+const initialTodayStr = `${todayDate.getFullYear()}-${String(todayDate.getMonth() + 1).padStart(2, '0')}-${String(todayDate.getDate()).padStart(2, '0')}`
+const selectedDay = ref(formatDayObj(initialTodayStr))
+
+const calendarMonthLabel = computed(() => {
+  const [y, m] = calendarMonth.value.split('-').map(Number)
+  return new Date(y, m - 1, 1).toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric' })
 })
+
+const canGoPrevMonth = computed(() => calendarMonth.value > initialMonthKey)
+
+const calendarCells = computed(() => {
+  if (!calendarDays.value.length) return []
+  const firstWeekday = calendarDays.value[0].weekday // 0=Sun..6=Sat
+  const leadingBlanks = (firstWeekday + 1) % 7 // Sat=0, Sun=1, ..., Fri=6
+  return [
+    ...Array.from({ length: leadingBlanks }, () => null),
+    ...calendarDays.value
+  ]
+})
+
+const shiftCalendarMonth = (delta) => {
+  const [y, m] = calendarMonth.value.split('-').map(Number)
+  const next = new Date(y, m - 1 + delta, 1)
+  const nextKey = `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`
+  if (nextKey < initialMonthKey) return
+  calendarMonth.value = nextKey
+}
+
+const selectCalendarDay = (cell) => {
+  if (!cell || cell.status !== 'available') return
+  selectedDay.value = formatDayObj(cell.date)
+  selectedDayNote.value = cell.note || ''
+}
+
+const loadCalendarMonth = async (monthKey) => {
+  calendarLoading.value = true
+  try {
+    const res = await api.getBookingCalendar(monthKey)
+    const list = res?.days || []
+    calendarDays.value = list
+
+    // Auto-select first available day if current selectedDay isn't available in this month
+    const currentMatch = list.find((d) => d.date === selectedDay.value?.dateString)
+    if (!currentMatch || currentMatch.status !== 'available') {
+      const firstAvail = list.find((d) => d.status === 'available')
+      if (firstAvail) {
+        selectedDay.value = formatDayObj(firstAvail.date)
+        selectedDayNote.value = firstAvail.note || ''
+      }
+    } else {
+      selectedDayNote.value = currentMatch.note || ''
+    }
+  } catch (_) {
+    calendarDays.value = []
+  } finally {
+    calendarLoading.value = false
+  }
+}
+
+watch(calendarMonth, (m) => loadCalendarMonth(m), { immediate: true })
 
 const timeSlots = ref([])
 const selectedTime = ref('')
@@ -656,6 +771,10 @@ const loadSlots = async (dateStr) => {
     const res = await api.getSlots(dateStr)
     if (currentSeq !== slotsRequestSeq) return
 
+    if (res?.note !== undefined) {
+      selectedDayNote.value = res.note || ''
+    }
+
     const list = Array.isArray(res) ? res : (res?.data || [])
     if (list.length > 0) {
       timeSlots.value = list.map((s) => ({
@@ -665,16 +784,6 @@ const loadSlots = async (dateStr) => {
         available: !!s.available,
         remaining: Math.max(0, Number(s.capacity || 0) - Number(s.booked || 0))
       }))
-
-      const isToday = dateStr === days.value[0]?.dateString
-      const allOff = timeSlots.value.every((s) => s.off)
-      if (isToday && allOff) {
-        const nextDay = days.value.slice(1).find((d) => !d.off)
-        if (nextDay && selectedDay.value?.dateString === dateStr) {
-          selectedDay.value = nextDay
-          return
-        }
-      }
 
       const current = timeSlots.value.find((s) => s.val === selectedTime.value || s.time === selectedTime.value)
       if (!current || current.off) {
@@ -1075,89 +1184,206 @@ const resetBooking = () => {
   opacity: 0.6;
 }
 
-/* Date & Slots */
+/* Modern Interactive Calendar */
 .date-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 10px;
   margin-bottom: 14px;
+  flex-wrap: wrap;
 }
 
 .date-header h3 {
   margin: 0;
 }
 
-.month-label {
-  font-size: 13px;
-  color: var(--mu);
-}
-
-.days {
+.cal-nav {
   display: flex;
+  align-items: center;
   gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 6px;
-  margin-bottom: 16px;
-  scrollbar-width: thin;
 }
 
-.day-slot {
-  flex: 0 0 74px;
+.cal-nav-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
   border: 1px solid var(--ln);
-  border-radius: 12px;
-  padding: 10px 6px;
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.cal-nav-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.month-label {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--ink);
+  min-width: 110px;
+  text-align: center;
+}
+
+.modern-cal-wrap {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+.cal-box {
+  border: 1px solid var(--ln);
+  border-radius: 14px;
+  padding: 12px;
+  background: var(--sf);
+}
+
+.cal-weekdays {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--mu);
+  margin-bottom: 8px;
+}
+
+.cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 5px;
+}
+
+.cal-cell-skel {
+  height: 40px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.06);
+}
+
+.cal-cell {
+  height: 42px;
+  border-radius: 10px;
+  border: 1px solid transparent;
   background: #ffffff;
   color: var(--ink);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  justify-content: center;
+  gap: 3px;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: all 0.14s ease;
 }
 
-.day-slot span {
-  font-size: 12px;
-  color: var(--mu);
-}
-
-.day-slot b {
-  font-size: 18px;
-  line-height: 1.2;
-}
-
-.day-slot small {
-  font-size: 11px;
-  color: var(--mu);
-}
-
-.day-slot.on {
-  background: var(--ink);
+.cal-cell.available:hover {
   border-color: var(--ink);
+  transform: translateY(-1px);
+}
+
+.cal-cell.on {
+  background: var(--ink);
   color: #ffffff;
+  border-color: var(--ink);
 }
 
-.day-slot.on span,
-.day-slot.on small {
-  color: rgba(255, 255, 255, 0.78);
-}
-
-.day-slot.off {
-  opacity: 0.42;
+.cal-cell.closed,
+.cal-cell.full,
+.cal-cell.disabled {
+  background: transparent;
+  opacity: 0.4;
   cursor: not-allowed;
-  background: var(--sf);
+}
+
+.cal-day-num {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.cal-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.cal-dot.green {
+  background: #10b981;
+}
+
+.cal-dot.amber {
+  background: #f59e0b;
+}
+
+.cal-dot.red {
+  background: #ef4444;
+}
+
+.cal-cell.on .cal-dot {
+  background: #ffffff;
+}
+
+.cal-legend {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 10px;
+  font-size: 11.5px;
+  color: var(--mu);
+}
+
+.cal-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.slots-panel {
+  border: 1px solid var(--ln);
+  border-radius: 14px;
+  padding: 14px;
+  background: #ffffff;
+}
+
+.slots-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--ln);
+  font-size: 14px;
+}
+
+.day-note-badge {
+  font-size: 11.5px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-weight: 600;
 }
 
 .slots-state {
   padding: 18px 0;
   text-align: center;
   color: var(--mu);
-  font-size: 14px;
+  font-size: 13.5px;
 }
 
 .times {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 8px;
 }
 
@@ -1509,7 +1735,8 @@ const resetBooking = () => {
   .svs,
   .deposit-methods,
   .new-bike-grid,
-  .custom-bike-inputs {
+  .custom-bike-inputs,
+  .modern-cal-wrap {
     grid-template-columns: 1fr;
   }
 
