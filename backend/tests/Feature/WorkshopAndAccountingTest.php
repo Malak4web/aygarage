@@ -316,5 +316,20 @@ class WorkshopAndAccountingTest extends TestCase
         $booking = Booking::first();
         $this->assertNotNull($booking->deposit_receipt);
         Storage::disk('public')->assertExists($booking->deposit_receipt);
+
+        // Cutoff cancellation window enforcement (last 2 hours cannot cancel/refund)
+        Setting::set('booking_cancel_before_hours', 2);
+        $soon = Carbon::now('Africa/Cairo')->addMinutes(45);
+        $soonBooking = Booking::create([
+            'user_id' => $user->id,
+            'service_id' => $service->id,
+            'custom_model' => 'ZT350-T',
+            'date' => $soon->toDateString(),
+            'time' => $soon->format('H:i'),
+            'status' => 'confirmed',
+        ]);
+
+        $cancelBlocked = $this->actingAs($user)->postJson("/api/me/bookings/{$soonBooking->number}/cancel");
+        $cancelBlocked->assertStatus(422);
     }
 }

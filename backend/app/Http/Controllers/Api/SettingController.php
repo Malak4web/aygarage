@@ -78,6 +78,8 @@ class SettingController extends Controller
             'bookingDepositAmount' => (int) ($raw['booking_deposit_amount'] ?? 0),
             'bookingVodafoneCashNumber' => (string) ($raw['booking_vodafone_cash_number'] ?? ($raw['phone'] ?? '')),
             'bookingInstapayAddress' => (string) ($raw['booking_instapay_address'] ?? ''),
+            'bookingCancelBeforeHours' => (int) ($raw['booking_cancel_before_hours'] ?? 2),
+            'bookingRefundDisclaimer' => (string) ($raw['booking_refund_disclaimer'] ?? 'يمكن إلغاء الحجز واسترداد عربون جدية الحجز قبل الموعد بمدة لا تقل عن {hours} ساعة. في حالة الدخول في آخر {hours} ساعة قبل الموعد أو عدم الحضور لا يمكن إلغاء الحجز أو استرداد العربون.'),
             'bostaEnabled' => $bosta->isConfigured(),
         ];
 

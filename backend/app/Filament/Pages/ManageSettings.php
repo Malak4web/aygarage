@@ -9,6 +9,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
+use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
@@ -68,6 +69,8 @@ class ManageSettings extends Page
         $settings['booking_deposit_amount'] = (int) ($settings['booking_deposit_amount'] ?? 100);
         $settings['booking_vodafone_cash_number'] = (string) ($settings['booking_vodafone_cash_number'] ?? ($settings['phone'] ?? ''));
         $settings['booking_instapay_address'] = (string) ($settings['booking_instapay_address'] ?? '');
+        $settings['booking_cancel_before_hours'] = (int) ($settings['booking_cancel_before_hours'] ?? 2);
+        $settings['booking_refund_disclaimer'] = (string) ($settings['booking_refund_disclaimer'] ?? 'يمكن إلغاء الحجز واسترداد عربون جدية الحجز قبل الموعد بمدة لا تقل عن {hours} ساعة. في حالة الدخول في آخر {hours} ساعة قبل الموعد أو عدم الحضور لا يمكن إلغاء الحجز أو استرداد العربون.');
         $settings['bosta_enabled'] = filter_var($settings['bosta_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $settings['bosta_auto_dispatch'] = filter_var($settings['bosta_auto_dispatch'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $settings['bosta_env'] = $settings['bosta_env'] ?? 'production';
@@ -193,6 +196,19 @@ class ManageSettings extends Page
                                     ->label('حساب / رقم إنستاباي لاستلام العربون')
                                     ->placeholder('مثال: aygarage@instapay أو 010XXXXXXXX')
                                     ->visible(fn ($get) => (bool) $get('booking_deposit_enabled')),
+                                TextInput::make('booking_cancel_before_hours')
+                                    ->label('الحد الأدنى لإلغاء الحجز واسترداد العربون (بالساعات قبل الموعد)')
+                                    ->numeric()
+                                    ->minValue(0)
+                                    ->maxValue(168)
+                                    ->default(2)
+                                    ->suffix('ساعة')
+                                    ->helperText('مثلاً: لو حددت 1 ساعة، فبمجرد دخول آخر ساعة قبل موعد الحجز لا يمكن للعميل الإلغاء أو الاسترداد. (0 = يسمح في أي وقت قبل الموعد)'),
+                                Textarea::make('booking_refund_disclaimer')
+                                    ->label('تنبيه / سياسة استرداد عربون الحجز (يظهر للعميل عند الدفع)')
+                                    ->rows(3)
+                                    ->helperText('يمكنك استخدام {hours} ليتم استبدالها تلقائياً بعدد الساعات المحدد أعلاه')
+                                    ->columnSpanFull(),
                                 Repeater::make('booking_slots')
                                     ->label('مواعيد مغلقة / استراحات مخصصة (اختياري)')
                                     ->helperText('المواعيد تتولد تلقائياً من وقت البداية والنهاية ومدة السلوت أعلاه، ويمكنك هنا تحديد مواعيد استراحة مغلقة')
@@ -380,11 +396,11 @@ class ManageSettings extends Page
         // Type each field correctly before saving
         foreach ($data as $key => $val) {
             // Strings: phone, whatsapp must remain pure strings
-            if (in_array($key, ['phone', 'whatsapp', 'store_name', 'store_name_en', 'tagline', 'announcement', 'delivery_estimate_days', 'return_policy_note', 'hero_kit_discount', 'booking_start_time', 'booking_end_time', 'booking_vodafone_cash_number', 'booking_instapay_address', 'bosta_env', 'bosta_default_package_type', 'bosta_api_key', 'bosta_webhook_secret', 'bosta_pickup_city_id', 'bosta_pickup_zone', 'bosta_pickup_address'])) {
+            if (in_array($key, ['phone', 'whatsapp', 'store_name', 'store_name_en', 'tagline', 'announcement', 'delivery_estimate_days', 'return_policy_note', 'hero_kit_discount', 'booking_start_time', 'booking_end_time', 'booking_vodafone_cash_number', 'booking_instapay_address', 'booking_refund_disclaimer', 'bosta_env', 'bosta_default_package_type', 'bosta_api_key', 'bosta_webhook_secret', 'bosta_pickup_city_id', 'bosta_pickup_zone', 'bosta_pickup_address'])) {
                 $typedVal = is_null($val) ? null : (string) $val;
             } elseif (in_array($key, ['bosta_enabled', 'bosta_auto_dispatch', 'booking_deposit_enabled'])) {
                 $typedVal = (bool) $val;
-            } elseif (in_array($key, ['delivery_fee', 'free_delivery_threshold', 'delivery_days_count', 'booking_capacity_per_slot', 'booking_days_ahead', 'booking_slot_duration', 'booking_deposit_amount', 'return_days', 'hero_kit_price', 'total_inspected_bikes'])) {
+            } elseif (in_array($key, ['delivery_fee', 'free_delivery_threshold', 'delivery_days_count', 'booking_capacity_per_slot', 'booking_days_ahead', 'booking_slot_duration', 'booking_deposit_amount', 'booking_cancel_before_hours', 'return_days', 'hero_kit_price', 'total_inspected_bikes'])) {
                 $typedVal = is_numeric($val) ? (int) $val : 0;
             } elseif (is_array($val)) {
                 $typedVal = array_values($val);

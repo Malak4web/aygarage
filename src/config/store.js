@@ -69,7 +69,9 @@ export const storeConfig = reactive({
   bookingDepositEnabled: false,
   bookingDepositAmount: 0,
   bookingVodafoneCashNumber: '',
-  bookingInstapayAddress: ''
+  bookingInstapayAddress: '',
+  bookingCancelBeforeHours: 2,
+  bookingRefundDisclaimer: 'يمكن إلغاء الحجز واسترداد عربون جدية الحجز قبل الموعد بمدة لا تقل عن {hours} ساعة. في حالة الدخول في آخر {hours} ساعة قبل الموعد أو عدم الحضور لا يمكن إلغاء الحجز أو استرداد العربون.'
 })
 
 export function updateStoreConfig(newValues) {

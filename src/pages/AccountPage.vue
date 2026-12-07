@@ -233,6 +233,13 @@
                         >
                           {{ cancellingBookingId === (bkg.number || bkg.id) ? 'جاري الإلغاء...' : 'إلغاء' }}
                         </button>
+                        <span
+                          v-else-if="bkg.cancelDisabledReason"
+                          :title="bkg.cancelDisabledReason"
+                          style="color: #92400e; background: #fef3c7; padding: 3px 8px; border-radius: 999px; font-size: 11.5px; display: inline-block;"
+                        >
+                          غير قابل للاسترداد
+                        </span>
                         <span v-else style="color: var(--mu); font-size: 13px;">—</span>
                       </td>
                     </tr>

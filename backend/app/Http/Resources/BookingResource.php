@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\Setting;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -73,13 +74,25 @@ class BookingResource extends JsonResource
         }
 
         $canCancel = false;
+        $cancelDisabledReason = null;
         if (in_array($this->status, ['pending', 'confirmed'], true) && $this->date && $this->time) {
             try {
-                $canCancel = Carbon::createFromFormat(
+                $slotDt = Carbon::createFromFormat(
                     'Y-m-d H:i',
                     Carbon::parse($this->date)->format('Y-m-d') . ' ' . substr($this->time, 0, 5),
                     'Africa/Cairo'
-                )->isFuture();
+                );
+                $nowCairo = Carbon::now('Africa/Cairo');
+                $cancelBeforeHours = max(0, (int) Setting::get('booking_cancel_before_hours', 0));
+
+                if ($slotDt->gt($nowCairo)) {
+                    if ($cancelBeforeHours > 0 && $nowCairo->diffInMinutes($slotDt, false) < ($cancelBeforeHours * 60)) {
+                        $canCancel = false;
+                        $cancelDisabledReason = "لا يمكن الإلغاء أو الاسترداد خلال آخر {$cancelBeforeHours} ساعة قبل الموعد";
+                    } else {
+                        $canCancel = true;
+                    }
+                }
             } catch (\Throwable $e) {
                 $canCancel = false;
             }
@@ -116,6 +129,7 @@ class BookingResource extends JsonResource
             'status' => $statusLabel,
             'rawStatus' => $this->status,
             'canCancel' => $canCancel,
+            'cancelDisabledReason' => $cancelDisabledReason,
             'phone' => $this->phone,
             'notes' => $this->notes,
             'workOrder' => $this->whenLoaded('workOrder', function () {

@@ -146,16 +146,24 @@ class BookingController extends Controller
             ], 422);
         }
 
-        // Slot must be in the future (Africa/Cairo)
+        // Slot must be in the future and outside the admin cancellation cutoff window (Africa/Cairo)
         try {
             $slotDateTime = Carbon::createFromFormat(
                 'Y-m-d H:i',
                 $booking->date->format('Y-m-d') . ' ' . substr($booking->time, 0, 5),
                 'Africa/Cairo'
             );
-            if ($slotDateTime->isPast()) {
+            $nowCairo = Carbon::now('Africa/Cairo');
+            if ($slotDateTime->lte($nowCairo)) {
                 return response()->json([
                     'message' => 'لا يمكن إلغاء موعد حجز في الماضي',
+                ], 422);
+            }
+
+            $cancelBeforeHours = max(0, (int) Setting::get('booking_cancel_before_hours', 0));
+            if ($cancelBeforeHours > 0 && $nowCairo->diffInMinutes($slotDateTime, false) < ($cancelBeforeHours * 60)) {
+                return response()->json([
+                    'message' => "عذراً، لا يمكن إلغاء الحجز أو استرداد العربون خلال آخر {$cancelBeforeHours} ساعة قبل الموعد",
                 ], 422);
             }
         } catch (\Throwable $e) {

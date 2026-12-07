@@ -397,6 +397,15 @@
               </template>
             </label>
           </div>
+
+          <!-- Admin-controlled Refund & Cancellation Disclaimer -->
+          <div v-if="refundDisclaimerText" class="refund-disclaimer" role="note">
+            <AppIcon name="shield" :size="18" class="disclaimer-icon" />
+            <div>
+              <b>سياسة الإلغاء واسترداد العربون</b>
+              <p>{{ refundDisclaimerText }}</p>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -700,6 +709,12 @@ watch(
 // --- Deposit (Vodafone Cash / InstaPay + Receipt) ---
 const depositRequired = computed(() => Boolean(storeConfig.bookingDepositEnabled) && Number(storeConfig.bookingDepositAmount || 0) > 0)
 const depositAmountFormatted = computed(() => `${Number(storeConfig.bookingDepositAmount || 0).toLocaleString('en')} ج.م`)
+const refundDisclaimerText = computed(() => {
+  const raw = (storeConfig.bookingRefundDisclaimer || '').trim()
+  const hours = Number(storeConfig.bookingCancelBeforeHours ?? 2)
+  if (!raw) return ''
+  return raw.replaceAll('{hours}', String(hours))
+})
 const depositMethod = ref('vodafone_cash')
 const receiptFile = ref(null)
 const receiptPreviewUrl = ref('')
@@ -1313,6 +1328,36 @@ const resetBooking = () => {
   font-size: 12px;
   color: var(--mu);
   text-decoration: underline;
+}
+
+.refund-disclaimer {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  color: #78350f;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.refund-disclaimer b {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 13.5px;
+}
+
+.refund-disclaimer p {
+  margin: 0;
+}
+
+.disclaimer-icon {
+  flex: none;
+  margin-top: 2px;
+  color: #b45309;
 }
 
 .sr-only {
