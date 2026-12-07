@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Setting;
 use App\Services\BostaService;
+use App\Support\BookingSchedule;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 
@@ -67,8 +68,16 @@ class SettingController extends Controller
             'serviceFeatures' => $raw['service_features'] ?? [],
             'trustItems' => $trustItems,
             'pickupTimes' => $raw['pickup_times'] ?? 'جاهز النهارده بعد 3 العصر',
-            'bookingSlots' => $raw['booking_slots'] ?? [],
+            'bookingSlots' => BookingSchedule::getSlots(),
             'bookingCapacityPerSlot' => (int) ($raw['booking_capacity_per_slot'] ?? 2),
+            'bookingStartTime' => (string) ($raw['booking_start_time'] ?? '11:00'),
+            'bookingEndTime' => (string) ($raw['booking_end_time'] ?? '20:00'),
+            'bookingSlotDuration' => (int) ($raw['booking_slot_duration'] ?? 60),
+            'bookingDaysAhead' => (int) ($raw['booking_days_ahead'] ?? 30),
+            'bookingDepositEnabled' => filter_var($raw['booking_deposit_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN),
+            'bookingDepositAmount' => (int) ($raw['booking_deposit_amount'] ?? 0),
+            'bookingVodafoneCashNumber' => (string) ($raw['booking_vodafone_cash_number'] ?? ($raw['phone'] ?? '')),
+            'bookingInstapayAddress' => (string) ($raw['booking_instapay_address'] ?? ''),
             'bostaEnabled' => $bosta->isConfigured(),
         ];
 

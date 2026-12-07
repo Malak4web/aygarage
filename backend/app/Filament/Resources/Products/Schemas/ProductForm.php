@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Products\Schemas;
 
+use App\Filament\Support\PricingBreakdownFields;
 use App\Models\BikeModel;
 use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\KeyValue;
@@ -46,12 +47,10 @@ class ProductForm
                 TextInput::make('color')
                     ->label('اللون')
                     ->maxLength(100),
-                TextInput::make('price')
-                    ->label('السعر (ج.م)')
-                    ->numeric()
-                    ->minValue(0)
-                    ->helperText('السعر الأساسي بيظهر في الكارت، وأسعار الأحجام من الخيارات بالأسفل')
-                    ->required(),
+                PricingBreakdownFields::make(
+                    priceRequired: true,
+                    priceHelper: 'السعر الأساسي بيظهر للعميل في الكارت، وأسعار الأحجام من الخيارات بالأسفل',
+                ),
                 TextInput::make('old_price')
                     ->label('السعر قبل الخصم (ج.م)')
                     ->numeric()

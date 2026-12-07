@@ -188,6 +188,7 @@
             type="button"
             class="btn add-cart-btn"
             :disabled="product.stock === 0"
+            :aria-label="product.stock === 0 ? 'غير متوفر' : 'أضف للسلة'"
             @click="handleAddToCart"
           >
             <AppIcon name="cart" :size="18" />
@@ -419,9 +420,9 @@ const productTabs = computed(() => {
 
 const galleryImages = computed(() => {
   if (product.value?.images && product.value.images.length > 0) {
-    return product.value.images
+    return product.value.images.filter((src) => typeof src === 'string' && src.trim().length > 0)
   }
-  if (product.value?.image) {
+  if (product.value?.image && typeof product.value.image === 'string' && product.value.image.trim().length > 0) {
     return [product.value.image]
   }
   return []

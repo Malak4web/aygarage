@@ -63,7 +63,13 @@ export const storeConfig = reactive({
     { icon: 'ret', title: 'استرجاع خلال 14 يوم', desc: 'لو القطعة ما ركبتش' }
   ],
   pickupTimes: 'جاهز النهارده بعد 3 العصر',
-  deliveryEstimate: 'يوصلك 2-4 أيام عمل'
+  deliveryEstimate: 'يوصلك 2-4 أيام عمل',
+  bookingDaysAhead: 30,
+  bookingCapacityPerSlot: 2,
+  bookingDepositEnabled: false,
+  bookingDepositAmount: 0,
+  bookingVodafoneCashNumber: '',
+  bookingInstapayAddress: ''
 })
 
 export function updateStoreConfig(newValues) {

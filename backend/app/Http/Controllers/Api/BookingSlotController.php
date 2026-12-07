@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\BookingSlotRequest;
 use App\Models\Booking;
 use App\Models\Setting;
+use App\Support\BookingSchedule;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 
@@ -20,26 +21,7 @@ class BookingSlotController extends Controller
         $isPastDate = $targetDate->lt($today);
         $isFriday = $targetDate->isFriday();
 
-        $defaultSlots = [
-            ['time' => '11:00', 'label' => '11:00 ص', 'off' => false],
-            ['time' => '12:00', 'label' => '12:00 م', 'off' => true],
-            ['time' => '13:00', 'label' => '1:00 م',  'off' => false],
-            ['time' => '14:00', 'label' => '2:00 م',  'off' => false],
-            ['time' => '15:00', 'label' => '3:00 م',  'off' => false],
-            ['time' => '16:00', 'label' => '4:00 م',  'off' => false],
-            ['time' => '17:00', 'label' => '5:00 م',  'off' => true],
-            ['time' => '18:00', 'label' => '6:00 م',  'off' => false],
-            ['time' => '19:00', 'label' => '7:00 م',  'off' => false],
-            ['time' => '20:00', 'label' => '8:00 م',  'off' => false],
-        ];
-
-        $slots = Setting::get('booking_slots', $defaultSlots);
-        if (is_string($slots)) {
-            $slots = json_decode($slots, true);
-        }
-        if (!is_array($slots)) {
-            $slots = $defaultSlots;
-        }
+        $slots = BookingSchedule::getSlots();
         $capacity = (int) Setting::get('booking_capacity_per_slot', 2);
 
         $bookings = Booking::whereDate('date', $dateStr)

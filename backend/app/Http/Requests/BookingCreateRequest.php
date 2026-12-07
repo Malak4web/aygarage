@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\Service;
 use App\Models\Setting;
 use App\Models\UserBike;
+use App\Support\BookingSchedule;
 use App\Support\Phone;
 use Carbon\Carbon;
 use Illuminate\Foundation\Http\FormRequest;
@@ -34,8 +35,8 @@ class BookingCreateRequest extends FormRequest
         $time = $this->input('time');
         if (is_string($time)) {
             $time = trim($time);
-            $slots = Setting::get('booking_slots', []);
-            foreach (is_array($slots) ? $slots : [] as $s) {
+            $slots = BookingSchedule::getSlots();
+            foreach ($slots as $s) {
                 if (! is_array($s) || ! isset($s['time']) || ! is_string($s['time'])) {
                     continue;
                 }
@@ -71,6 +72,10 @@ class BookingCreateRequest extends FormRequest
 
     public function rules(): array
     {
+        $depositEnabled = filter_var(Setting::get('booking_deposit_enabled', false), FILTER_VALIDATE_BOOLEAN);
+        $depositAmount = (int) Setting::get('booking_deposit_amount', 0);
+        $requiresDeposit = $depositEnabled && $depositAmount > 0;
+
         return [
             'service_id' => ['required', 'string', 'max:50'],
             'date' => ['required', 'string', 'date_format:Y-m-d'],
@@ -80,6 +85,8 @@ class BookingCreateRequest extends FormRequest
             'odometer' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'phone' => ['nullable', 'string', 'regex:/^01[0125]\d{8}$/'],
             'notes' => ['nullable', 'string', 'max:1000'],
+            'deposit_method' => [$requiresDeposit ? 'required' : 'nullable', 'string', 'in:vodafone_cash,instapay'],
+            'deposit_receipt' => [$requiresDeposit ? 'required' : 'nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
         ];
     }
 
@@ -97,16 +104,10 @@ class BookingCreateRequest extends FormRequest
                 }
             }
 
-            // 2. Validate time is a valid, open slot in booking_slots (Item 2)
+            // 2. Validate time is a valid, open slot in BookingSchedule
             $time = $this->input('time');
             if (is_string($time)) {
-                $slots = Setting::get('booking_slots', []);
-                if (is_string($slots)) {
-                    $slots = json_decode($slots, true);
-                }
-                if (!is_array($slots)) {
-                    $slots = [];
-                }
+                $slots = BookingSchedule::getSlots();
                 $matchedSlot = collect($slots)->first(function ($s) use ($time) {
                     return is_array($s) && (($s['time'] ?? '') === $time || ($s['label'] ?? '') === $time);
                 });
@@ -180,6 +181,11 @@ class BookingCreateRequest extends FormRequest
             'phone.regex' => 'رقم الموبايل يجب أن يكون رقماً مصرياً صحيحاً (مثال: 01012345678)',
             'odometer.integer' => 'قراءة العداد يجب أن تكون رقماً صحيحاً',
             'odometer.min' => 'قراءة العداد لا يمكن أن تكون بالسالب',
+            'deposit_method.required' => 'يرجى اختيار طريقة دفع عربون جدية الحجز (فودافون كاش أو إنستاباي)',
+            'deposit_method.in' => 'طريقة دفع العربون غير صالحة',
+            'deposit_receipt.required' => 'يرجى إرفاق صورة إيصال التحويل لإثبات جدية الحجز',
+            'deposit_receipt.mimes' => 'صورة الإيصال يجب أن تكون بصيغة JPG أو PNG أو WEBP',
+            'deposit_receipt.max' => 'حجم صورة الإيصال يجب ألا يتجاوز 5 ميجابايت',
         ];
     }
 }

@@ -8,6 +8,7 @@ use App\Http\Resources\BookingResource;
 use App\Models\Booking;
 use App\Models\Service;
 use App\Models\Setting;
+use App\Models\WorkOrder;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -18,7 +19,7 @@ class BookingController extends Controller
     public function index(Request $request): JsonResponse
     {
         $bookings = Booking::where('user_id', $request->user()->id)
-            ->with(['service', 'userBike'])
+            ->with(['service', 'userBike', 'workOrder.technician', 'workOrder.items'])
             ->orderByDesc('date')
             ->orderByDesc('time')
             ->orderByDesc('id')
@@ -83,7 +84,16 @@ class BookingController extends Controller
             $service = Service::where('id', $serviceId)->orWhere('code', $serviceId)->firstOrFail();
             $priceSnapshot = $service->price;
 
-            return Booking::create([
+            $depositEnabled = filter_var(Setting::get('booking_deposit_enabled', false), FILTER_VALIDATE_BOOLEAN);
+            $configuredDeposit = (int) Setting::get('booking_deposit_amount', 0);
+            $requiresDeposit = $depositEnabled && $configuredDeposit > 0;
+
+            $receiptPath = null;
+            if ($request->hasFile('deposit_receipt')) {
+                $receiptPath = $request->file('deposit_receipt')->store('booking-receipts', 'public');
+            }
+
+            $createdBooking = Booking::create([
                 'user_id' => $request->user()->id,
                 'user_bike_id' => $request->input('user_bike_id'),
                 'custom_model' => $request->input('custom_model'),
@@ -92,13 +102,21 @@ class BookingController extends Controller
                 'date' => $date,
                 'time' => $time,
                 'price_snapshot' => $priceSnapshot,
-                'status' => 'confirmed',
+                'deposit_amount' => $requiresDeposit ? $configuredDeposit : 0,
+                'deposit_method' => $request->input('deposit_method'),
+                'deposit_receipt' => $receiptPath,
+                'deposit_status' => $requiresDeposit ? 'pending' : ($receiptPath ? 'pending' : 'none'),
+                'status' => 'pending',
                 'phone' => $request->input('phone'),
                 'notes' => $request->input('notes'),
             ]);
+
+            WorkOrder::createFromBooking($createdBooking);
+
+            return $createdBooking;
         }, 3);
 
-        return (new BookingResource($booking->load(['service', 'userBike'])))
+        return (new BookingResource($booking->load(['service', 'userBike', 'workOrder.technician', 'workOrder.items'])))
             ->response()
             ->setStatusCode(201);
     }
@@ -148,9 +166,13 @@ class BookingController extends Controller
 
         $booking->update(['status' => 'cancelled']);
 
+        if ($booking->workOrder && !in_array($booking->workOrder->status, ['delivered', 'cancelled'], true)) {
+            $booking->workOrder->update(['status' => 'cancelled']);
+        }
+
         return response()->json([
             'message' => 'تم إلغاء الحجز بنجاح',
-            'data' => new BookingResource($booking->load(['service', 'userBike'])),
+            'data' => new BookingResource($booking->load(['service', 'userBike', 'workOrder.technician', 'workOrder.items'])),
         ]);
     }
 }

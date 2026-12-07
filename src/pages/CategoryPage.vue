@@ -160,7 +160,7 @@
       </FilterSidebar>
 
       <!-- Products Grid Section -->
-      <main class="listing-main">
+      <section class="listing-main" aria-label="قائمة المنتجات">
         <div class="tb">
           <span>{{ paginationText }}</span>
           <SortSelect
@@ -199,7 +199,7 @@
           v-model:current-page="currentPage"
           :total-pages="totalPages"
         />
-      </main>
+      </section>
     </div>
     </template>
   </div>

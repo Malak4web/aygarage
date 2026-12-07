@@ -61,6 +61,13 @@ class ManageSettings extends Page
         }
 
         $settings['booking_days_ahead'] = $settings['booking_days_ahead'] ?? 30;
+        $settings['booking_start_time'] = (string) ($settings['booking_start_time'] ?? '11:00');
+        $settings['booking_end_time'] = (string) ($settings['booking_end_time'] ?? '20:00');
+        $settings['booking_slot_duration'] = (int) ($settings['booking_slot_duration'] ?? 60);
+        $settings['booking_deposit_enabled'] = filter_var($settings['booking_deposit_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $settings['booking_deposit_amount'] = (int) ($settings['booking_deposit_amount'] ?? 100);
+        $settings['booking_vodafone_cash_number'] = (string) ($settings['booking_vodafone_cash_number'] ?? ($settings['phone'] ?? ''));
+        $settings['booking_instapay_address'] = (string) ($settings['booking_instapay_address'] ?? '');
         $settings['bosta_enabled'] = filter_var($settings['bosta_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $settings['bosta_auto_dispatch'] = filter_var($settings['bosta_auto_dispatch'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $settings['bosta_env'] = $settings['bosta_env'] ?? 'production';
@@ -129,8 +136,33 @@ class ManageSettings extends Page
                         Tab::make('حجوزات الصيانة')
                             ->icon(Heroicon::OutlinedCalendarDays)
                             ->schema([
+                                TextInput::make('booking_start_time')
+                                    ->label('بداية مواعيد العمل اليومية (24h)')
+                                    ->placeholder('10:00')
+                                    ->regex('/^([01]\d|2[0-3]):[0-5]\d$/')
+                                    ->validationMessages(['regex' => 'اكتب الوقت بالشكل 10:00'])
+                                    ->default('11:00')
+                                    ->required(),
+                                TextInput::make('booking_end_time')
+                                    ->label('نهاية مواعيد العمل اليومية (24h)')
+                                    ->placeholder('20:00')
+                                    ->regex('/^([01]\d|2[0-3]):[0-5]\d$/')
+                                    ->validationMessages(['regex' => 'اكتب الوقت بالشكل 20:00'])
+                                    ->default('20:00')
+                                    ->required(),
+                                Select::make('booking_slot_duration')
+                                    ->label('مدة السلوت (الموعد الواحد)')
+                                    ->options([
+                                        30 => '30 دقيقة',
+                                        45 => '45 دقيقة',
+                                        60 => 'ساعة (60 دقيقة)',
+                                        90 => 'ساعة ونصف (90 دقيقة)',
+                                        120 => 'ساعتين (120 دقيقة)',
+                                    ])
+                                    ->default(60)
+                                    ->required(),
                                 TextInput::make('booking_capacity_per_slot')
-                                    ->label('سعة ميعاد الحجز الواحد (عدد الموتوسيكلات)')
+                                    ->label('عدد الأشخاص في السلوت الواحد')
                                     ->numeric()
                                     ->minValue(1)
                                     ->required(),
@@ -140,8 +172,30 @@ class ManageSettings extends Page
                                     ->minValue(1)
                                     ->default(30)
                                     ->required(),
+                                Toggle::make('booking_deposit_enabled')
+                                    ->label('تفعيل عربون جدية الحجز (فودافون كاش / إنستاباي)')
+                                    ->helperText('عند التفعيل، يُطلب من العميل تحويل مبلغ جدية الحجز ورفع صورة الإيصال عند الحجز')
+                                    ->live()
+                                    ->default(false),
+                                TextInput::make('booking_deposit_amount')
+                                    ->label('قيمة عربون جدية الحجز (ج.م)')
+                                    ->numeric()
+                                    ->minValue(0)
+                                    ->default(100)
+                                    ->suffix('ج.م')
+                                    ->visible(fn ($get) => (bool) $get('booking_deposit_enabled')),
+                                TextInput::make('booking_vodafone_cash_number')
+                                    ->label('رقم فودافون كاش لاستلام العربون')
+                                    ->tel()
+                                    ->placeholder('مثال: 010XXXXXXXX')
+                                    ->visible(fn ($get) => (bool) $get('booking_deposit_enabled')),
+                                TextInput::make('booking_instapay_address')
+                                    ->label('حساب / رقم إنستاباي لاستلام العربون')
+                                    ->placeholder('مثال: aygarage@instapay أو 010XXXXXXXX')
+                                    ->visible(fn ($get) => (bool) $get('booking_deposit_enabled')),
                                 Repeater::make('booking_slots')
-                                    ->label('مواعيد العمل اليومية المتاحة للحجز')
+                                    ->label('مواعيد مغلقة / استراحات مخصصة (اختياري)')
+                                    ->helperText('المواعيد تتولد تلقائياً من وقت البداية والنهاية ومدة السلوت أعلاه، ويمكنك هنا تحديد مواعيد استراحة مغلقة')
                                     ->schema([
                                         TextInput::make('time')
                                             ->label('التوقيت (24h مثل 13:00)')
@@ -157,7 +211,6 @@ class ManageSettings extends Page
                                             ->default(false),
                                     ])
                                     ->columns(3)
-                                    ->minItems(1)
                                     ->collapsible()
                                     ->columnSpanFull(),
                             ])
@@ -327,11 +380,11 @@ class ManageSettings extends Page
         // Type each field correctly before saving
         foreach ($data as $key => $val) {
             // Strings: phone, whatsapp must remain pure strings
-            if (in_array($key, ['phone', 'whatsapp', 'store_name', 'store_name_en', 'tagline', 'announcement', 'delivery_estimate_days', 'return_policy_note', 'hero_kit_discount', 'bosta_env', 'bosta_default_package_type', 'bosta_api_key', 'bosta_webhook_secret', 'bosta_pickup_city_id', 'bosta_pickup_zone', 'bosta_pickup_address'])) {
+            if (in_array($key, ['phone', 'whatsapp', 'store_name', 'store_name_en', 'tagline', 'announcement', 'delivery_estimate_days', 'return_policy_note', 'hero_kit_discount', 'booking_start_time', 'booking_end_time', 'booking_vodafone_cash_number', 'booking_instapay_address', 'bosta_env', 'bosta_default_package_type', 'bosta_api_key', 'bosta_webhook_secret', 'bosta_pickup_city_id', 'bosta_pickup_zone', 'bosta_pickup_address'])) {
                 $typedVal = is_null($val) ? null : (string) $val;
-            } elseif (in_array($key, ['bosta_enabled', 'bosta_auto_dispatch'])) {
+            } elseif (in_array($key, ['bosta_enabled', 'bosta_auto_dispatch', 'booking_deposit_enabled'])) {
                 $typedVal = (bool) $val;
-            } elseif (in_array($key, ['delivery_fee', 'free_delivery_threshold', 'delivery_days_count', 'booking_capacity_per_slot', 'booking_days_ahead', 'return_days', 'hero_kit_price', 'total_inspected_bikes'])) {
+            } elseif (in_array($key, ['delivery_fee', 'free_delivery_threshold', 'delivery_days_count', 'booking_capacity_per_slot', 'booking_days_ahead', 'booking_slot_duration', 'booking_deposit_amount', 'return_days', 'hero_kit_price', 'total_inspected_bikes'])) {
                 $typedVal = is_numeric($val) ? (int) $val : 0;
             } elseif (is_array($val)) {
                 $typedVal = array_values($val);

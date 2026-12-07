@@ -46,12 +46,24 @@ class BookingResource extends JsonResource
             : ($this->custom_model ?: 'موتوسيكل');
 
         $statusLabels = [
-            'pending' => 'قيد الانتظار',
+            'pending' => 'جاري التأكيد',
             'confirmed' => 'مؤكد',
             'done' => 'تم',
             'cancelled' => 'ملغي',
         ];
         $statusLabel = $statusLabels[$this->status] ?? $this->status;
+
+        $depositMethodLabels = [
+            'vodafone_cash' => 'فودافون كاش',
+            'instapay' => 'إنستاباي',
+            'cash' => 'كاش',
+        ];
+        $depositStatusLabels = [
+            'none' => 'بدون عربون',
+            'pending' => 'قيد مراجعة الإيصال',
+            'verified' => 'تم تأكيد العربون',
+            'rejected' => 'مرفوض',
+        ];
 
         $costFormatted = null;
         if ($this->price_snapshot !== null) {
@@ -94,12 +106,44 @@ class BookingResource extends JsonResource
             'timeArabic' => $timeArabic,
             'price' => $this->price_snapshot,
             'priceSnapshot' => $this->price_snapshot,
+            'depositAmount' => (float) ($this->deposit_amount ?? 0),
+            'depositMethod' => $this->deposit_method,
+            'depositMethodLabel' => $this->deposit_method ? ($depositMethodLabels[$this->deposit_method] ?? $this->deposit_method) : null,
+            'depositStatus' => $this->deposit_status ?? 'none',
+            'depositStatusLabel' => $depositStatusLabels[$this->deposit_status ?? 'none'] ?? ($this->deposit_status ?? 'none'),
+            'depositReceiptUrl' => $this->deposit_receipt ? asset('storage/' . ltrim($this->deposit_receipt, '/')) : null,
             'cost' => $costFormatted,
             'status' => $statusLabel,
             'rawStatus' => $this->status,
             'canCancel' => $canCancel,
             'phone' => $this->phone,
             'notes' => $this->notes,
+            'workOrder' => $this->whenLoaded('workOrder', function () {
+                if (!$this->workOrder) {
+                    return null;
+                }
+                return [
+                    'id' => $this->workOrder->id,
+                    'number' => $this->workOrder->number,
+                    'status' => $this->workOrder->status,
+                    'statusLabel' => $this->workOrder->status_label,
+                    'technician' => $this->workOrder->technician?->name,
+                    'diagnosis' => $this->workOrder->diagnosis,
+                    'total' => (float) $this->workOrder->total,
+                    'totalFormatted' => number_format((float) $this->workOrder->total) . ' ج.م',
+                    'paymentStatus' => $this->workOrder->payment_status,
+                    'paymentStatusLabel' => $this->workOrder->payment_status_label,
+                    'items' => $this->workOrder->relationLoaded('items')
+                        ? $this->workOrder->items->map(fn ($item) => [
+                            'title' => $item->title,
+                            'type' => $item->item_type,
+                            'qty' => $item->qty,
+                            'unitPrice' => (float) $item->unit_price,
+                            'lineTotal' => (float) $item->line_total,
+                        ])->values()->all()
+                        : [],
+                ];
+            }),
             'createdAt' => $this->created_at ? $this->created_at->format('Y-m-d H:i:s') : null,
         ];
     }

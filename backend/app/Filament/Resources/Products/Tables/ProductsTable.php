@@ -31,9 +31,17 @@ class ProductsTable
                 TextColumn::make('category.name')
                     ->label('القسم')
                     ->sortable(),
+                TextColumn::make('original_price')
+                    ->label('السعر الأصلي')
+                    ->formatStateUsing(fn ($state) => $state !== null ? number_format((float) $state, 0) . ' ج.م' : '—')
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('price')
-                    ->label('السعر')
+                    ->label('السعر للعميل')
                     ->formatStateUsing(fn ($state) => number_format((int) $state) . ' ج.م')
+                    ->description(fn ($record) => $record->original_price !== null
+                        ? sprintf('أصلي %s | مكان %s | صيانة %s', number_format((float) $record->original_price, 0), number_format($record->place_fee_amount, 0), number_format($record->maintenance_fee_amount, 0))
+                        : null)
                     ->sortable(),
                 TextColumn::make('old_price')
                     ->label('قبل الخصم')

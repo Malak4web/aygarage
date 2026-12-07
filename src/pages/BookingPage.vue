@@ -8,17 +8,24 @@
         <div class="ok-icon-circle">
           <AppIcon name="check" :size="36" :stroke-width="2.5" />
         </div>
-        <h2>تم تأكيد حجز الصيانة بنجاح!</h2>
+        <span class="pending-pill">جاري التأكيد</span>
+        <h2>تم استلام طلب حجز الصيانة بنجاح!</h2>
         <p class="ref-text">
           رقم الحجز: <b>#{{ bookingRef }}</b>
         </p>
         <p class="desc">
-          مستنينك في جراج أبو يوسف يوم <b>{{ selectedDay.name }} {{ selectedDay.num }} {{ selectedDay.month }}</b> الساعة <b>{{ selectedTime }}</b>.
-          هنكلمك نأكد الميعاد قبل ما تيجي.
+          طلبك ليوم <b>{{ selectedDay.name }} {{ selectedDay.num }} {{ selectedDay.month }}</b> الساعة <b>{{ selectedTime }}</b>
+          تم تسجيله بحالة <b>جاري التأكيد</b>.
+          <template v-if="depositRequired">
+            سيتم مراجعة إيصال عربون جدية الحجز ({{ depositAmountFormatted }}) وتأكيد الموعد في أسرع وقت.
+          </template>
+          <template v-else>
+            هنراجع الميعاد ونأكدهولك على لوحة حسابك ونتواصل معاك.
+          </template>
         </p>
         <div class="confirmed-actions">
           <RouterLink to="/account?tab=bookings" class="btn">
-            عرض حجوزاتي
+            متابعة حالة الحجز
           </RouterLink>
           <button type="button" class="btn o" @click="resetBooking">
             حجز صيانة أخرى
@@ -27,15 +34,150 @@
       </div>
     </div>
 
+    <!-- Step 0: Quick Inline Auth Gate if visitor is not logged in -->
+    <div v-else-if="!userStore.isAuthenticated" class="auth-gate-wrap in">
+      <div class="auth-gate-card">
+        <div class="auth-gate-head">
+          <span class="step-badge">خطوة سريعة قبل اختيار الموعد</span>
+          <h1>احجز موعد صيانة في جراج أبو يوسف</h1>
+          <p>سجّل حسابك في 10 ثواني برقم الموبايل عشان تقدر تختار الميعاد وتتابع حالة موتوسيكلك لحظة بلحظة.</p>
+        </div>
+
+        <div class="auth-tabs" role="tablist">
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="authMode === 'register'"
+            class="auth-tab"
+            :class="{ on: authMode === 'register' }"
+            @click="authMode = 'register'; authError = ''"
+          >
+            حساب جديد (سريع)
+          </button>
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="authMode === 'login'"
+            class="auth-tab"
+            :class="{ on: authMode === 'login' }"
+            @click="authMode = 'login'; authError = ''"
+          >
+            عندي حساب بالفعل
+          </button>
+        </div>
+
+        <form v-if="authMode === 'register'" class="auth-form" @submit.prevent="handleQuickRegister">
+          <FormField
+            id="bk-reg-name"
+            label="الاسم"
+            v-model="regName"
+            placeholder="مثال: أحمد محمد"
+            required
+          />
+          <FormField
+            id="bk-reg-phone"
+            label="رقم الموبايل"
+            type="tel"
+            v-model="regPhone"
+            placeholder="01012345678"
+            required
+          />
+          <FormField
+            id="bk-reg-pass"
+            label="كلمة المرور (6 حروف أو أرقام على الأقل)"
+            type="password"
+            v-model="regPassword"
+            placeholder="••••••"
+            required
+          />
+          <div v-if="authError" class="submit-error">{{ authError }}</div>
+          <button type="submit" class="btn full lg-btn" :disabled="authSubmitting">
+            {{ authSubmitting ? 'جاري التسجيل...' : 'تسجيل والمتابعة لاختيار الموعد' }}
+          </button>
+        </form>
+
+        <form v-else class="auth-form" @submit.prevent="handleQuickLogin">
+          <FormField
+            id="bk-login-phone"
+            label="رقم الموبايل"
+            type="tel"
+            v-model="loginPhone"
+            placeholder="01012345678"
+            required
+          />
+          <FormField
+            id="bk-login-pass"
+            label="كلمة المرور"
+            type="password"
+            v-model="loginPassword"
+            placeholder="••••••"
+            required
+          />
+          <div v-if="authError" class="submit-error">{{ authError }}</div>
+          <button type="submit" class="btn full lg-btn" :disabled="authSubmitting">
+            {{ authSubmitting ? 'جاري الدخول...' : 'دخول والمتابعة لاختيار الموعد' }}
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Main Booking Flow (Authenticated User) -->
     <div v-else class="book in">
       <div class="booking-flow">
-        <h1 class="page-title">حجز صيانة</h1>
+        <div class="booking-top-bar">
+          <div>
+            <h1 class="page-title">حجز موعد صيانة</h1>
+            <p class="welcome-sub">أهلاً يا <b>{{ userStore.userName || 'كابتن' }}</b> · اختر الموتوسيكل والخدمة والميعاد المناسب</p>
+          </div>
+        </div>
 
         <!-- Step 1: Motorcycle -->
         <div class="box">
-          <h3>1. الموتوسيكل</h3>
+          <div class="box-head-row">
+            <h3>1. اختر الموتوسيكل</h3>
+            <button
+              type="button"
+              class="btn o sm"
+              @click="showNewBikeForm = !showNewBikeForm"
+            >
+              {{ showNewBikeForm ? 'إلغاء' : '+ إضافة موتوسيكل جديد' }}
+            </button>
+          </div>
 
-          <!-- Saved bikes list if user has any -->
+          <!-- Inline Add New Bike to Account -->
+          <div v-if="showNewBikeForm" class="new-bike-panel">
+            <h4>إضافة موتوسيكل جديد لحسابك</h4>
+            <div class="new-bike-grid">
+              <div class="fld">
+                <label for="new-bk-model">الموديل</label>
+                <select id="new-bk-model" v-model="newBikeModel" class="form-select-full">
+                  <option v-for="m in storeConfig.models" :key="m" :value="m">{{ m }}</option>
+                </select>
+              </div>
+              <div class="fld">
+                <label for="new-bk-year">سنة الصنع</label>
+                <select id="new-bk-year" v-model.number="newBikeYear" class="form-select-full">
+                  <option v-for="y in storeConfig.years" :key="y" :value="y">{{ y }}</option>
+                </select>
+              </div>
+              <div class="fld">
+                <label for="new-bk-plate">رقم اللوحة</label>
+                <input id="new-bk-plate" v-model="newBikePlate" type="text" class="form-input-full" placeholder="مثال: س ط ع 1234" />
+              </div>
+              <div class="fld">
+                <label for="new-bk-odo">قراءة العداد (كم)</label>
+                <input id="new-bk-odo" v-model.number="newBikeOdo" type="number" min="0" class="form-input-full" placeholder="مثال: 8500" />
+              </div>
+            </div>
+            <div v-if="newBikeError" class="submit-error" style="margin-top: 8px;">{{ newBikeError }}</div>
+            <div class="new-bike-actions">
+              <button type="button" class="btn sm" :disabled="savingNewBike" @click="handleSaveNewBike">
+                {{ savingNewBike ? 'جاري الحفظ...' : 'حفظ واختيار الموتوسيكل' }}
+              </button>
+            </div>
+          </div>
+
+          <!-- Saved bikes list -->
           <div v-if="userStore.userBikes && userStore.userBikes.length > 0" class="rad-list">
             <RadioCard
               v-for="b in userStore.userBikes"
@@ -44,16 +186,11 @@
               v-model="bikeChoice"
               :value="b.id"
               :title="b.model + ' · ' + b.year"
-              :desc="b.plate + ' · ' + Number(b.odo).toLocaleString('en') + ' كم'"
+              :desc="(b.plate ? b.plate + ' · ' : '') + Number(b.odo || 0).toLocaleString('en') + ' كم'"
             />
           </div>
-          <div v-else class="no-bikes-hint">
-            <template v-if="!userStore.isAuthenticated">
-              سجّل دخول عشان تختار موتوسيكلك المحفوظ، أو حدد موديل الموتوسيكل والعداد في الأسفل (تأكيد الحجز يتطلب تسجيل الدخول).
-            </template>
-            <template v-else>
-              معندكش موتوسيكلات مسجلة في حسابك، حدد بيانات موتوسيكلك في الأسفل:
-            </template>
+          <div v-else-if="!showNewBikeForm" class="no-bikes-hint">
+            لا يوجد موتوسيكل مسجّل في حسابك بعد. اضغط <b>"+ إضافة موتوسيكل جديد"</b> بالأعلى لحفظه في حسابك، أو أدخل بياناته بالأسفل:
           </div>
 
           <div style="margin-top: 10px">
@@ -61,8 +198,8 @@
               name="bike-choice"
               v-model="bikeChoice"
               value="custom"
-              title="موتوسيكل تاني"
-              desc="اكتب الموديل والعداد"
+              title="موتوسيكل آخر (بدون حفظ)"
+              desc="اكتب الموديل وقراءة العداد لهذه الزيارة فقط"
             />
           </div>
 
@@ -86,11 +223,11 @@
           </div>
         </div>
 
-        <!-- Step 2: Service Selection (RadioCards per Item 22) -->
+        <!-- Step 2: Service Selection -->
         <div class="box">
-          <h3>2. الخدمة</h3>
+          <h3>2. اختر الخدمة المطلوبة</h3>
           <div v-if="loadingServices" class="svs">
-            <div v-for="i in 4" :key="i" class="service-skeleton" style="min-height: 80px; border: 1px solid var(--ln); border-radius: var(--radius-box); background: var(--sf); opacity: 0.6;"></div>
+            <div v-for="i in 4" :key="i" class="service-skeleton"></div>
           </div>
           <div v-else-if="serviceError" style="padding: 16px 0; text-align: center;">
             <p style="color: var(--sale); margin-bottom: 8px;">{{ serviceError }}</p>
@@ -113,7 +250,7 @@
         <!-- Step 3: Date and Time -->
         <div class="box">
           <div class="date-header">
-            <h3>3. اليوم والميعاد</h3>
+            <h3>3. اليوم والميعاد المتاح</h3>
             <span class="month-label">{{ currentMonthLabel }}</span>
           </div>
 
@@ -133,32 +270,111 @@
             >
               <span>{{ day.name }}</span>
               <b>{{ day.num }}</b>
+              <small>{{ day.off ? 'إجازة' : day.month }}</small>
             </button>
           </div>
 
-          <div v-if="slotsLoading" style="padding: 16px 0; text-align: center; color: var(--mu);">
+          <div v-if="slotsLoading" class="slots-state">
             جاري تحميل المواعيد المتاحة...
           </div>
-          <div v-else-if="slotsError" style="padding: 16px 0; text-align: center;">
+          <div v-else-if="slotsError" class="slots-state">
             <p style="color: var(--sale); margin-bottom: 8px;">{{ slotsError }}</p>
             <button type="button" class="btn sm o" @click="loadSlots(selectedDay.dateString)">إعادة المحاولة</button>
           </div>
+          <div v-else-if="timeSlots.length === 0" class="slots-state">
+            لا توجد مواعيد متاحة في هذا اليوم، اختر يوماً آخر.
+          </div>
           <div v-else class="times" role="group" aria-label="الأوقات المتاحة">
             <button
-              v-for="time in timeSlots"
-              :key="time.val"
+              v-for="slot in timeSlots"
+              :key="slot.time || slot.val"
               type="button"
               class="time-slot"
               :class="{
-                on: selectedTime === time.val,
-                off: time.off
+                on: selectedTime === slot.val,
+                off: slot.off
               }"
-              :disabled="time.off"
-              :aria-pressed="selectedTime === time.val"
-              @click="!time.off && (selectedTime = time.val)"
+              :disabled="slot.off"
+              :aria-pressed="selectedTime === slot.val"
+              @click="!slot.off && (selectedTime = slot.val)"
             >
-              {{ time.val }}
+              <span class="slot-time-lbl">{{ slot.val }}</span>
+              <small v-if="!slot.off && slot.remaining > 0" class="slot-cap">متاح ({{ slot.remaining }})</small>
+              <small v-else class="slot-cap">غير متاح</small>
             </button>
+          </div>
+
+          <!-- Optional notes -->
+          <div style="margin-top: 16px;">
+            <label for="booking-notes" class="notes-label">ملاحظات إضافية أو شكوى (اختياري)</label>
+            <textarea
+              id="booking-notes"
+              v-model="bookingNotes"
+              rows="2"
+              class="notes-input"
+              placeholder="مثال: صوت في الفرامل الخلفية أو تغيير تيل أمامي..."
+            ></textarea>
+          </div>
+        </div>
+
+        <!-- Step 4: Deposit Payment (Vodafone Cash / InstaPay + Receipt Upload) -->
+        <div v-if="depositRequired" class="box deposit-box">
+          <div class="deposit-head">
+            <h3>4. إثبات جدية الحجز</h3>
+            <span class="deposit-badge">{{ depositAmountFormatted }}</span>
+          </div>
+          <p class="deposit-desc">
+            لتأكيد جدية حجز موعدك، يرجى تحويل مبلغ <b>{{ depositAmountFormatted }}</b> عبر فودافون كاش أو إنستاباي وإرفاق صورة إيصال التحويل (يُخصم المبلغ من إجمالي فاتورة الصيانة).
+          </p>
+
+          <div class="deposit-methods">
+            <RadioCard
+              name="deposit-method"
+              v-model="depositMethod"
+              value="vodafone_cash"
+              title="فودافون كاش"
+              :desc="storeConfig.bookingVodafoneCashNumber || storeConfig.phone || 'تحويل محفظة إلكترونية'"
+            />
+            <RadioCard
+              name="deposit-method"
+              v-model="depositMethod"
+              value="instapay"
+              title="إنستاباي (InstaPay)"
+              :desc="storeConfig.bookingInstapayAddress || storeConfig.bookingVodafoneCashNumber || storeConfig.phone || 'تحويل فوري إنستاباي'"
+            />
+          </div>
+
+          <div v-if="activeTransferTarget" class="transfer-info-box">
+            <div>
+              <small>{{ depositMethod === 'vodafone_cash' ? 'رقم فودافون كاش للتحويل' : 'حساب / رقم إنستاباي للتحويل' }}</small>
+              <b dir="ltr">{{ activeTransferTarget }}</b>
+            </div>
+            <button type="button" class="btn o sm" @click="copyTransferTarget">
+              {{ copiedTarget ? 'تم النسخ ✓' : 'نسخ' }}
+            </button>
+          </div>
+
+          <div class="receipt-upload-area">
+            <label for="deposit-receipt-input" class="receipt-label">
+              صورة إيصال التحويل (مطلوبة) *
+            </label>
+            <label class="upload-dropzone" :class="{ hasFile: Boolean(receiptPreviewUrl) }" for="deposit-receipt-input">
+              <input
+                id="deposit-receipt-input"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                class="sr-only"
+                @change="handleReceiptChange"
+              />
+              <template v-if="receiptPreviewUrl">
+                <img :src="receiptPreviewUrl" alt="معاينة إيصال التحويل" class="receipt-preview" />
+                <span class="upload-change-hint">اضغط لتغيير صورة الإيصال</span>
+              </template>
+              <template v-else>
+                <span class="upload-title">اضغط لرفع صورة إيصال التحويل</span>
+                <small class="upload-sub">JPG / PNG / WEBP — بحد أقصى 5 ميجابايت</small>
+              </template>
+            </label>
           </div>
         </div>
       </div>
@@ -176,15 +392,19 @@
         </div>
         <div class="dl">
           <span>الميعاد</span>
-          <b>{{ selectedDay.name }} {{ selectedDay.num }} {{ selectedDay.month }} · {{ selectedTime }}</b>
+          <b>{{ selectedDay.name }} {{ selectedDay.num }} {{ selectedDay.month }} · {{ selectedTime || '—' }}</b>
         </div>
         <div class="dl">
           <span>المكان</span>
-          <b>جراج أبو يوسف، فرع مصر القديمة</b>
+          <b>جراج أبو يوسف</b>
         </div>
         <div class="dl">
           <span>التكلفة التقديرية</span>
           <b>{{ selectedService?.priceFormatted || '—' }}</b>
+        </div>
+        <div v-if="depositRequired" class="dl deposit-dl">
+          <span>عربون جدية الحجز</span>
+          <b>{{ depositAmountFormatted }}</b>
         </div>
 
         <div v-if="bookingError" class="submit-error">
@@ -194,13 +414,18 @@
         <button
           type="button"
           class="btn full confirm-btn"
-          :disabled="isSubmitting || !selectedService"
+          :disabled="isSubmitting || !selectedService || !selectedTime"
           @click="handleConfirmBooking"
         >
-          {{ isSubmitting ? 'جاري التأكيد...' : 'تأكيد الحجز' }}
+          {{ isSubmitting ? 'جاري إرسال الطلب...' : 'إرسال طلب الحجز' }}
         </button>
 
-        <p class="pay-note">الدفع في الجراج بعد ما الفني يخلص الشغل وتستلم الموتوسيكل وتجرّبه.</p>
+        <p class="pay-note" v-if="depositRequired">
+          بعد إرسال الطلب ستظهر حالته "جاري التأكيد" حتى مراجعة إيصال التحويل واعتماد الموعد.
+        </p>
+        <p class="pay-note" v-else>
+          بعد إرسال الطلب ستظهر حالته "جاري التأكيد" وسنتواصل معك لتأكيد الموعد.
+        </p>
       </aside>
     </div>
   </div>
@@ -208,7 +433,7 @@
 
 <script setup>
 import { ref, computed, watch, onMounted } from 'vue'
-import { useRouter, useRoute, RouterLink } from 'vue-router'
+import { useRoute, RouterLink } from 'vue-router'
 import { storeConfig } from '@/config/store.js'
 import { useUserStore } from '@/stores/user.js'
 import { api } from '@/api/index.js'
@@ -217,7 +442,6 @@ import FormField from '@/components/common/FormField.vue'
 import RadioCard from '@/components/common/RadioCard.vue'
 import AppIcon from '@/components/common/AppIcon.vue'
 
-const router = useRouter()
 const route = useRoute()
 const userStore = useUserStore()
 
@@ -226,11 +450,101 @@ const breadcrumbItems = [
   { label: 'حجز صيانة' }
 ]
 
-// Item 25: Bike selection & reading route.query.bike
-const bikeChoice = ref(userStore.userBikes && userStore.userBikes.length > 0 ? userStore.userBikes[0].id : 'custom')
+// --- Quick Inline Auth ---
+const authMode = ref('register')
+const regName = ref('')
+const regPhone = ref('')
+const regPassword = ref('')
+const loginPhone = ref('')
+const loginPassword = ref('')
+const authSubmitting = ref(false)
+const authError = ref('')
+
+const handleQuickRegister = async () => {
+  if (authSubmitting.value) return
+  authSubmitting.value = true
+  authError.value = ''
+  try {
+    await userStore.register({
+      name: regName.value.trim(),
+      phone: regPhone.value.trim(),
+      password: regPassword.value,
+      password_confirmation: regPassword.value
+    })
+    await userStore.fetchUser()
+    syncDefaultBikeChoice()
+  } catch (err) {
+    authError.value = err?.message || 'تعذر إنشاء الحساب، تأكد من البيانات وحاول تاني'
+  } finally {
+    authSubmitting.value = false
+  }
+}
+
+const handleQuickLogin = async () => {
+  if (authSubmitting.value) return
+  authSubmitting.value = true
+  authError.value = ''
+  try {
+    await userStore.login(loginPhone.value.trim(), loginPassword.value)
+    await userStore.fetchUser()
+    syncDefaultBikeChoice()
+  } catch (err) {
+    authError.value = err?.message || 'بيانات الدخول غير صحيحة'
+  } finally {
+    authSubmitting.value = false
+  }
+}
+
+// --- Bike Selection & Quick Add Bike ---
+const bikeChoice = ref('custom')
 const customModel = ref('ZT350-T')
 const customOdo = ref('')
 
+const showNewBikeForm = ref(false)
+const newBikeModel = ref(storeConfig.models?.[0] || 'ZT350-T')
+const newBikeYear = ref(storeConfig.years?.[0] || 2025)
+const newBikePlate = ref('')
+const newBikeOdo = ref('')
+const savingNewBike = ref(false)
+const newBikeError = ref('')
+
+const syncDefaultBikeChoice = () => {
+  if (userStore.userBikes && userStore.userBikes.length > 0) {
+    if (bikeChoice.value === 'custom' && !route.query.bike) {
+      bikeChoice.value = userStore.userBikes[0].id
+    }
+  }
+}
+
+const handleSaveNewBike = async () => {
+  if (savingNewBike.value) return
+  newBikeError.value = ''
+  if (!newBikePlate.value.trim()) {
+    newBikeError.value = 'يرجى إدخال رقم اللوحة'
+    return
+  }
+  savingNewBike.value = true
+  try {
+    const added = await userStore.addBike({
+      bike_model_code: newBikeModel.value,
+      year: Number(newBikeYear.value),
+      plate: newBikePlate.value.trim(),
+      odometer: Number(newBikeOdo.value || 0)
+    })
+    if (added?.id) {
+      bikeChoice.value = added.id
+    }
+    showNewBikeForm.value = false
+    newBikePlate.value = ''
+    newBikeOdo.value = ''
+  } catch (err) {
+    newBikeError.value = err?.message || 'تعذر حفظ الموتوسيكل'
+  } finally {
+    savingNewBike.value = false
+  }
+}
+
+// --- Services ---
 const serviceList = ref([])
 const selectedService = ref(null)
 const loadingServices = ref(true)
@@ -242,7 +556,6 @@ const loadServices = async () => {
   try {
     const list = await api.getServices()
     serviceList.value = list
-    restorePendingChoices()
     if (list.length > 0 && !selectedService.value) {
       selectedService.value = list[0]
     }
@@ -253,52 +566,30 @@ const loadServices = async () => {
   }
 }
 
-const restorePendingChoices = () => {
-  try {
-    const raw = sessionStorage.getItem('ayg_pending_booking')
-    if (raw) {
-      sessionStorage.removeItem('ayg_pending_booking')
-      const p = JSON.parse(raw)
-      if (p.bikeChoice) bikeChoice.value = p.bikeChoice
-      if (p.customModel) customModel.value = p.customModel
-      if (p.customOdo) customOdo.value = p.customOdo
-      if (p.time) selectedTime.value = p.time
-      if (p.dateString) {
-        const foundDay = days.value.find(d => d.dateString === p.dateString)
-        if (foundDay) selectedDay.value = foundDay
-      }
-      if (p.serviceId && serviceList.value.length > 0) {
-        const foundSvc = serviceList.value.find(s => s.id === p.serviceId)
-        if (foundSvc) selectedService.value = foundSvc
-      }
-    }
-  } catch (e) {}
-}
-
-// Item 25: Dynamically generate next 7 days from today (local timezone safe)
-const generateNext7Days = () => {
+// --- Days & Dynamic Slots ---
+const generateUpcomingDays = () => {
   const dayNames = ['أحد', 'اثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت']
+  const totalDays = Math.min(14, Math.max(7, Number(storeConfig.bookingDaysAhead || 14)))
   const result = []
   const today = new Date()
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < totalDays; i++) {
     const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i)
     const dayOfWeek = d.getDay()
     const year = d.getFullYear()
     const month = String(d.getMonth() + 1).padStart(2, '0')
     const day = String(d.getDate()).padStart(2, '0')
-    const dateString = `${year}-${month}-${day}`
     result.push({
-      dateString,
+      dateString: `${year}-${month}-${day}`,
       name: dayNames[dayOfWeek],
       num: d.getDate(),
       month: d.toLocaleDateString('ar-EG-u-nu-latn', { month: 'short' }),
-      off: dayOfWeek === 5 // Friday off
+      off: dayOfWeek === 5
     })
   }
   return result
 }
 
-const days = ref(generateNext7Days())
+const days = ref(generateUpcomingDays())
 const selectedDay = ref(days.value.find((d) => !d.off) || days.value[0])
 
 const currentMonthLabel = computed(() => {
@@ -306,20 +597,9 @@ const currentMonthLabel = computed(() => {
   return now.toLocaleDateString('ar-EG-u-nu-latn', { month: 'long', year: 'numeric' })
 })
 
-const defaultTimeSlots = [
-  { val: '11:00 ص', time: '11:00' },
-  { val: '12:00 م', time: '12:00', off: true },
-  { val: '1:00 م', time: '13:00' },
-  { val: '2:00 م', time: '14:00' },
-  { val: '3:00 م', time: '15:00' },
-  { val: '4:00 م', time: '16:00' },
-  { val: '5:00 م', time: '17:00', off: true },
-  { val: '6:00 م', time: '18:00' },
-  { val: '7:00 م', time: '19:00' },
-  { val: '8:00 م', time: '20:00' }
-]
-const timeSlots = ref([...defaultTimeSlots])
-const selectedTime = ref('2:00 م')
+const timeSlots = ref([])
+const selectedTime = ref('')
+const bookingNotes = ref('')
 
 let slotsRequestSeq = 0
 const slotsLoading = ref(false)
@@ -341,10 +621,10 @@ const loadSlots = async (dateStr) => {
         val: s.label || s.val || s.time,
         time: s.time,
         off: !!s.off,
-        available: !!s.available
+        available: !!s.available,
+        remaining: Math.max(0, Number(s.capacity || 0) - Number(s.booked || 0))
       }))
 
-      // If today and all slots are past/off, advance to next open day (Item B.1)
       const isToday = dateStr === days.value[0]?.dateString
       const allOff = timeSlots.value.every((s) => s.off)
       if (isToday && allOff) {
@@ -355,16 +635,14 @@ const loadSlots = async (dateStr) => {
         }
       }
 
-      // If current selection is off or not in list, select first available
       const current = timeSlots.value.find((s) => s.val === selectedTime.value || s.time === selectedTime.value)
       if (!current || current.off) {
         const firstAvail = timeSlots.value.find((s) => !s.off)
-        if (firstAvail) {
-          selectedTime.value = firstAvail.val
-        }
+        selectedTime.value = firstAvail ? firstAvail.val : ''
       }
     } else {
       timeSlots.value = []
+      selectedTime.value = ''
     }
   } catch (err) {
     if (currentSeq !== slotsRequestSeq) return
@@ -387,13 +665,52 @@ watch(
   { immediate: true }
 )
 
+// --- Deposit (Vodafone Cash / InstaPay + Receipt) ---
+const depositRequired = computed(() => Boolean(storeConfig.bookingDepositEnabled) && Number(storeConfig.bookingDepositAmount || 0) > 0)
+const depositAmountFormatted = computed(() => `${Number(storeConfig.bookingDepositAmount || 0).toLocaleString('en')} ج.م`)
+const depositMethod = ref('vodafone_cash')
+const receiptFile = ref(null)
+const receiptPreviewUrl = ref('')
+const copiedTarget = ref(false)
+
+const activeTransferTarget = computed(() => {
+  if (depositMethod.value === 'instapay') {
+    return storeConfig.bookingInstapayAddress || storeConfig.bookingVodafoneCashNumber || storeConfig.phone || ''
+  }
+  return storeConfig.bookingVodafoneCashNumber || storeConfig.phone || ''
+})
+
+const copyTransferTarget = async () => {
+  if (!activeTransferTarget.value) return
+  try {
+    await navigator.clipboard.writeText(activeTransferTarget.value)
+    copiedTarget.value = true
+    setTimeout(() => { copiedTarget.value = false }, 2000)
+  } catch (_) {}
+}
+
+const handleReceiptChange = (event) => {
+  const file = event.target?.files?.[0]
+  if (!file) return
+  receiptFile.value = file
+  if (receiptPreviewUrl.value) {
+    URL.revokeObjectURL(receiptPreviewUrl.value)
+  }
+  receiptPreviewUrl.value = URL.createObjectURL(file)
+}
+
+// --- Submit Booking ---
 const bookingConfirmed = ref(false)
 const bookingRef = ref('')
 const isSubmitting = ref(false)
 const bookingError = ref('')
 
-onMounted(() => {
+onMounted(async () => {
   loadServices()
+  if (userStore.isAuthenticated) {
+    await userStore.fetchUser()
+    syncDefaultBikeChoice()
+  }
   if (route.query.bike) {
     bikeChoice.value = 'custom'
     const rawBike = decodeURIComponent(route.query.bike)
@@ -411,39 +728,45 @@ const selectedBikeTitle = computed(() => {
 })
 
 const handleConfirmBooking = async () => {
-  if (!userStore.isAuthenticated) {
-    try {
-      sessionStorage.setItem('ayg_pending_booking', JSON.stringify({
-        bikeChoice: bikeChoice.value,
-        customModel: customModel.value,
-        customOdo: customOdo.value,
-        serviceId: selectedService.value?.id,
-        dateString: selectedDay.value?.dateString,
-        time: selectedTime.value
-      }))
-    } catch (e) {}
-
-    return router.push({
-      path: '/login',
-      query: { redirect: route.fullPath }
-    })
-  }
-
   if (isSubmitting.value) return
-  isSubmitting.value = true
   bookingError.value = ''
 
+  if (depositRequired.value && !receiptFile.value) {
+    bookingError.value = 'يرجى إرفاق صورة إيصال التحويل لإثبات جدية الحجز'
+    return
+  }
+
+  isSubmitting.value = true
   try {
-    const bookingPayload = {
-      service_id: selectedService.value.id,
-      user_bike_id: bikeChoice.value !== 'custom' ? bikeChoice.value : null,
-      custom_model: bikeChoice.value === 'custom' ? customModel.value : null,
-      odometer: bikeChoice.value === 'custom' ? (customOdo.value ? Number(customOdo.value) : null) : null,
-      date: selectedDay.value.dateString,
-      time: selectedTime.value,
+    let payload
+    if (depositRequired.value || receiptFile.value) {
+      const fd = new FormData()
+      fd.append('service_id', String(selectedService.value.id))
+      if (bikeChoice.value !== 'custom') {
+        fd.append('user_bike_id', String(bikeChoice.value))
+      } else {
+        fd.append('custom_model', customModel.value)
+        if (customOdo.value) fd.append('odometer', String(Number(customOdo.value)))
+      }
+      fd.append('date', selectedDay.value.dateString)
+      fd.append('time', selectedTime.value)
+      if (bookingNotes.value.trim()) fd.append('notes', bookingNotes.value.trim())
+      if (depositMethod.value) fd.append('deposit_method', depositMethod.value)
+      if (receiptFile.value) fd.append('deposit_receipt', receiptFile.value)
+      payload = fd
+    } else {
+      payload = {
+        service_id: selectedService.value.id,
+        user_bike_id: bikeChoice.value !== 'custom' ? bikeChoice.value : null,
+        custom_model: bikeChoice.value === 'custom' ? customModel.value : null,
+        odometer: bikeChoice.value === 'custom' ? (customOdo.value ? Number(customOdo.value) : null) : null,
+        date: selectedDay.value.dateString,
+        time: selectedTime.value,
+        notes: bookingNotes.value.trim() || null
+      }
     }
 
-    const createdBooking = await api.createBooking(bookingPayload)
+    const createdBooking = await api.createBooking(payload)
     bookingRef.value = createdBooking.number || createdBooking.id
 
     if (userStore.user) {
@@ -454,14 +777,8 @@ const handleConfirmBooking = async () => {
     }
 
     bookingConfirmed.value = true
-    try {
-      sessionStorage.removeItem('ayg_pending_booking')
-    } catch (e) {}
   } catch (err) {
-    bookingError.value = err?.message || 'حدث خطأ أثناء حجز الموعد، برجاء المحاولة لاحقاً.'
-    if (err?.message?.includes('محجوز بالكامل') || err?.status === 422) {
-      await loadSlots(selectedDay.value.dateString)
-    }
+    bookingError.value = err?.message || 'حدث خطأ أثناء إرسال الحجز، يرجى المحاولة مرة أخرى'
   } finally {
     isSubmitting.value = false
   }
@@ -470,127 +787,205 @@ const handleConfirmBooking = async () => {
 const resetBooking = () => {
   bookingConfirmed.value = false
   bookingRef.value = ''
-  selectedService.value = serviceList.value[0] || null
+  bookingError.value = ''
+  bookingNotes.value = ''
+  receiptFile.value = null
+  receiptPreviewUrl.value = ''
+  loadSlots(selectedDay.value.dateString)
 }
 </script>
 
 <style scoped>
-.page-title {
-  font-size: 30px;
-  font-weight: 800;
-  margin: 10px 0 20px;
-}
-
-.book {
-  display: grid;
-  grid-template-columns: 2fr 1fr;
-  gap: 32px;
-  padding-top: 10px;
+.booking-page {
   padding-bottom: 48px;
 }
 
-.booking-flow {
+/* Auth Gate */
+.auth-gate-wrap {
+  padding: 28px 0 48px;
+  display: flex;
+  justify-content: center;
+}
+
+.auth-gate-card {
+  width: 100%;
+  max-width: 480px;
+  background: #ffffff;
+  border: 1px solid var(--ln);
+  border-radius: 18px;
+  padding: 28px 24px;
+}
+
+.auth-gate-head {
+  text-align: center;
+  margin-bottom: 20px;
+}
+
+.step-badge {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 700;
+  background: var(--sf);
+  color: var(--ink);
+  padding: 4px 12px;
+  border-radius: 999px;
+  margin-bottom: 10px;
+}
+
+.auth-gate-head h1 {
+  margin: 0 0 8px;
+  font-size: 22px;
+}
+
+.auth-gate-head p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--mu);
+  line-height: 1.6;
+}
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  background: var(--sf);
+  padding: 4px;
+  border-radius: 12px;
+  margin-bottom: 18px;
+}
+
+.auth-tab {
+  border: none;
+  background: transparent;
+  padding: 10px 12px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--mu);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.auth-tab.on {
+  background: #ffffff;
+  color: var(--ink);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.auth-form {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 14px;
+}
+
+.lg-btn {
+  height: 48px;
+  font-size: 15px;
+}
+
+/* Main Booking Layout */
+.book {
+  display: grid;
+  grid-template-columns: 1fr 370px;
+  gap: 28px;
+  padding-top: 16px;
+  align-items: start;
+}
+
+.booking-top-bar {
+  margin-bottom: 16px;
+}
+
+.page-title {
+  margin: 0 0 4px;
+  font-size: 26px;
+  letter-spacing: -0.02em;
+}
+
+.welcome-sub {
+  margin: 0;
+  font-size: 14px;
+  color: var(--mu);
 }
 
 .box {
-  background: #ffffff;
   border: 1px solid var(--ln);
-  border-radius: var(--radius-card);
-  padding: 24px;
+  border-radius: var(--radius-box);
+  padding: 20px;
+  margin-bottom: 16px;
+  background: #ffffff;
 }
 
 .box h3 {
-  font-size: 18px;
-  font-weight: 800;
-  margin: 0 0 16px;
+  margin: 0 0 14px;
+  font-size: 17px;
+}
+
+.box-head-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.box-head-row h3 {
+  margin: 0;
+}
+
+.new-bike-panel {
+  background: var(--sf);
+  border: 1px solid var(--ln);
+  border-radius: 12px;
+  padding: 16px;
+  margin-bottom: 14px;
+}
+
+.new-bike-panel h4 {
+  margin: 0 0 12px;
+  font-size: 15px;
+}
+
+.new-bike-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.fld label {
+  display: block;
+  font-size: 12.5px;
+  color: var(--mu);
+  margin-bottom: 4px;
+}
+
+.new-bike-actions {
+  margin-top: 12px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.rad-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .no-bikes-hint {
   font-size: 13.5px;
   color: var(--mu);
-  margin-bottom: 12px;
-}
-
-.rad {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 16px;
-  border: 1px solid var(--ln);
-  border-radius: var(--radius-box);
-  cursor: pointer;
-  margin-bottom: 10px;
-  background: #ffffff;
-  transition: all 0.15s ease;
-  position: relative;
-}
-
-.rad:hover {
-  border-color: #b5b5b5;
-}
-
-.rad.on {
-  border-color: var(--ink);
   background: var(--sf);
-}
-
-.hidden-radio {
-  position: absolute;
-  opacity: 0;
-  width: 0;
-  height: 0;
-}
-
-.rad:has(.hidden-radio:focus-visible) {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
-}
-
-.rad i {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 1.5px solid var(--mu);
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-}
-
-.rad.on i {
-  border-color: var(--ink);
-}
-
-.rad.on i::after {
-  content: '';
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--ink);
-}
-
-.rad-body {
-  display: flex;
-  flex-direction: column;
-}
-
-.rad-body b {
-  font-size: 14.5px;
-}
-
-.rad-body small {
-  color: var(--mu);
-  font-size: 13px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  margin-bottom: 10px;
 }
 
 .custom-bike-inputs {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 12px;
-  margin-top: 14px;
-  padding-top: 14px;
+  margin-top: 12px;
+  padding-top: 12px;
   border-top: 1px dashed var(--ln);
 }
 
@@ -602,28 +997,31 @@ const resetBooking = () => {
   border-radius: var(--radius-btn);
   padding: 0 12px;
   font-size: 14px;
-  font-family: inherit;
-  outline: none;
+  background: #ffffff;
+  color: var(--ink);
 }
 
-.form-select-full:focus-visible,
-.form-input-full:focus-visible {
-  outline: 2px solid var(--ink);
-}
-
-/* Service selection buttons */
+/* Services Grid */
 .svs {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 12px;
+  gap: 10px;
 }
 
-/* Date and Time */
+.service-skeleton {
+  min-height: 76px;
+  border: 1px solid var(--ln);
+  border-radius: var(--radius-box);
+  background: var(--sf);
+  opacity: 0.6;
+}
+
+/* Date & Slots */
 .date-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
 .date-header h3 {
@@ -631,269 +1029,407 @@ const resetBooking = () => {
 }
 
 .month-label {
-  font-size: 14px;
+  font-size: 13px;
   color: var(--mu);
-  font-weight: 700;
 }
 
 .days {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  display: flex;
   gap: 8px;
-  margin-bottom: 20px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  margin-bottom: 16px;
+  scrollbar-width: thin;
 }
 
 .day-slot {
+  flex: 0 0 74px;
+  border: 1px solid var(--ln);
+  border-radius: 12px;
+  padding: 10px 6px;
+  background: #ffffff;
+  color: var(--ink);
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
-  height: 64px;
-  border: 1px solid var(--ln);
-  border-radius: var(--radius-btn);
-  background: #ffffff;
+  gap: 2px;
   cursor: pointer;
-  font-family: inherit;
   transition: all 0.15s ease;
-}
-
-.day-slot:hover:not(.off) {
-  border-color: var(--ink);
-}
-
-.day-slot.on {
-  background: var(--ink);
-  color: #ffffff;
-  border-color: var(--ink);
-}
-
-.day-slot.off {
-  background: var(--sf);
-  opacity: 0.4;
-  cursor: not-allowed;
-}
-
-.day-slot:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
 }
 
 .day-slot span {
   font-size: 12px;
+  color: var(--mu);
 }
 
 .day-slot b {
-  font-size: 16px;
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+.day-slot small {
+  font-size: 11px;
+  color: var(--mu);
+}
+
+.day-slot.on {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #ffffff;
+}
+
+.day-slot.on span,
+.day-slot.on small {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.day-slot.off {
+  opacity: 0.42;
+  cursor: not-allowed;
+  background: var(--sf);
+}
+
+.slots-state {
+  padding: 18px 0;
+  text-align: center;
+  color: var(--mu);
+  font-size: 14px;
 }
 
 .times {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 8px;
 }
 
 .time-slot {
-  height: 38px;
   border: 1px solid var(--ln);
-  border-radius: var(--radius-btn);
+  border-radius: 11px;
+  padding: 10px 8px;
   background: #ffffff;
-  display: grid;
-  place-items: center;
-  font-size: 13px;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
   cursor: pointer;
-  font-family: inherit;
   transition: all 0.15s ease;
 }
 
-.time-slot:hover:not(.off) {
-  border-color: var(--ink);
+.slot-time-lbl {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.slot-cap {
+  font-size: 11px;
+  color: var(--mu);
 }
 
 .time-slot.on {
   background: var(--ink);
-  color: #ffffff;
   border-color: var(--ink);
-  font-weight: 700;
+  color: #ffffff;
+}
+
+.time-slot.on .slot-cap {
+  color: rgba(255, 255, 255, 0.8);
 }
 
 .time-slot.off {
-  background: var(--sf);
   opacity: 0.4;
   cursor: not-allowed;
+  background: var(--sf);
   text-decoration: line-through;
 }
 
-.time-slot:focus-visible {
-  outline: 2px solid var(--ink);
-  outline-offset: 2px;
+.notes-label {
+  display: block;
+  font-size: 13px;
+  color: var(--mu);
+  margin-bottom: 6px;
 }
 
-/* Sidebar Summary */
-.sum {
-  background: #ffffff;
+.notes-input {
+  width: 100%;
   border: 1px solid var(--ln);
-  border-radius: var(--radius-card);
-  padding: 24px;
-  align-self: flex-start;
+  border-radius: 10px;
+  padding: 10px 12px;
+  font-size: 14px;
+  font-family: inherit;
+  resize: vertical;
+}
+
+/* Deposit Section */
+.deposit-box {
+  border-color: var(--ink);
+}
+
+.deposit-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.deposit-head h3 {
+  margin: 0;
+}
+
+.deposit-badge {
+  background: var(--ink);
+  color: #ffffff;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.deposit-desc {
+  margin: 0 0 14px;
+  font-size: 13.5px;
+  color: var(--mu);
+  line-height: 1.6;
+}
+
+.deposit-methods {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.transfer-info-box {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  background: var(--sf);
+  border: 1px solid var(--ln);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+
+.transfer-info-box small {
+  display: block;
+  font-size: 12px;
+  color: var(--mu);
+}
+
+.transfer-info-box b {
+  font-size: 16px;
+  letter-spacing: 0.02em;
+}
+
+.receipt-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.upload-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1.5px dashed var(--ln);
+  border-radius: 12px;
+  padding: 20px 14px;
+  cursor: pointer;
+  background: var(--sf);
+  text-align: center;
+  transition: border-color 0.15s ease;
+}
+
+.upload-dropzone:hover {
+  border-color: var(--ink);
+}
+
+.upload-title {
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.upload-sub {
+  font-size: 12px;
+  color: var(--mu);
+}
+
+.receipt-preview {
+  max-height: 180px;
+  max-width: 100%;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+.upload-change-hint {
+  font-size: 12px;
+  color: var(--mu);
+  text-decoration: underline;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
+/* Summary */
+.sum {
+  border: 1px solid var(--ln);
+  border-radius: var(--radius-box);
+  padding: 22px;
+  background: #ffffff;
+  position: sticky;
+  top: 90px;
 }
 
 .sum h3 {
+  margin: 0 0 14px;
   font-size: 18px;
-  font-weight: 800;
-  margin: 0 0 18px;
 }
 
 .dl {
   display: flex;
   justify-content: space-between;
-  margin-bottom: 12px;
-  font-size: 13.5px;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--ln);
+  font-size: 14px;
 }
 
 .dl span {
   color: var(--mu);
 }
 
-.dl b {
-  text-align: end;
-  max-width: 60%;
+.deposit-dl {
+  color: var(--ink);
+  font-weight: 700;
 }
 
 .confirm-btn {
-  margin-top: 20px;
+  margin-top: 16px;
+  height: 48px;
+  font-size: 15px;
 }
 
 .submit-error {
-  color: var(--sale);
-  font-size: 13px;
   margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-size: 13px;
 }
 
 .pay-note {
-  font-size: 12px;
+  margin: 12px 0 0;
+  font-size: 12.5px;
   color: var(--mu);
-  margin: 14px 0 0;
   line-height: 1.5;
 }
 
-/* Confirmed Card */
+/* Confirmation Card */
 .confirmed-wrap {
-  padding-top: 40px;
+  padding: 36px 0 60px;
   display: flex;
   justify-content: center;
 }
 
 .confirmed-card {
-  max-width: 540px;
+  max-width: 520px;
   width: 100%;
-  border: 1px solid var(--ln);
-  border-radius: var(--radius-card);
-  padding: 40px;
   text-align: center;
+  border: 1px solid var(--ln);
+  border-radius: 18px;
+  padding: 34px 26px;
   background: #ffffff;
 }
 
 .ok-icon-circle {
-  width: 64px;
-  height: 64px;
+  width: 68px;
+  height: 68px;
   border-radius: 50%;
-  background: var(--oksoft);
-  color: var(--ok);
+  background: var(--ink);
+  color: #ffffff;
   display: grid;
   place-items: center;
-  margin: 0 auto 18px;
+  margin: 0 auto 14px;
+}
+
+.pending-pill {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 700;
+  background: #fef3c7;
+  color: #92400e;
+  padding: 4px 14px;
+  border-radius: 999px;
+  margin-bottom: 10px;
 }
 
 .confirmed-card h2 {
-  font-size: 24px;
-  font-weight: 800;
   margin: 0 0 8px;
+  font-size: 22px;
 }
 
 .ref-text {
-  font-size: 16px;
-  color: var(--mu);
-  margin: 0 0 16px;
+  margin: 0 0 12px;
+  font-size: 15px;
 }
 
-.ref-text b {
-  color: var(--ink);
-}
-
-.confirmed-card .desc {
+.desc {
+  margin: 0 0 22px;
   font-size: 14.5px;
+  color: var(--mu);
   line-height: 1.7;
-  color: var(--ink);
-  margin: 0 0 28px;
 }
 
 .confirmed-actions {
   display: flex;
-  gap: 12px;
+  gap: 10px;
   justify-content: center;
+  flex-wrap: wrap;
 }
 
+/* Mobile Responsive App-Like UX */
 @media (max-width: 900px) {
   .book {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .svs {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .times {
-    grid-template-columns: repeat(3, 1fr);
-  }
-}
-
-/* ---------- Phone: app booking flow ---------- */
-@media (max-width: 768px) {
-  .page-title {
-    font-size: 24px;
-  }
-  .book {
+    grid-template-columns: 1fr;
     gap: 16px;
-    padding-bottom: 24px;
   }
-  .booking-flow {
-    gap: 14px;
-  }
-  .box,
+
   .sum {
-    padding: 18px 16px;
-    border-radius: 20px;
-  }
-  .box h3,
-  .sum h3 {
-    font-size: 17px;
-    margin-bottom: 12px;
-  }
-  /* Days: one swipeable row */
-  .days {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: 56px;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    margin-inline: -16px;
-    padding: 2px 16px 4px;
-    scrollbar-width: none;
-  }
-  .days::-webkit-scrollbar {
-    display: none;
-  }
-  .day-slot {
-    scroll-snap-align: start;
-    border-radius: 14px;
-  }
-  .time-slot {
-    border-radius: 12px;
-  }
-  .confirm-btn {
-    height: 52px;
-    border-radius: 14px;
-    font-size: 16px;
+    position: static;
   }
 }
 
+@media (max-width: 640px) {
+  .box {
+    padding: 16px;
+  }
+
+  .svs,
+  .deposit-methods,
+  .new-bike-grid,
+  .custom-bike-inputs {
+    grid-template-columns: 1fr;
+  }
+
+  .times {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .page-title {
+    font-size: 22px;
+  }
+}
 </style>

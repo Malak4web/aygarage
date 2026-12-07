@@ -21,6 +21,10 @@ class Booking extends Model
         'date',
         'time',
         'price_snapshot',
+        'deposit_amount',
+        'deposit_method',
+        'deposit_receipt',
+        'deposit_status',
         'status',
         'phone',
         'notes',
@@ -32,6 +36,7 @@ class Booking extends Model
             'date' => 'date',
             'odometer' => 'integer',
             'price_snapshot' => 'integer',
+            'deposit_amount' => 'decimal:2',
         ];
     }
 
@@ -70,5 +75,10 @@ class Booking extends Model
     public function serviceRecord(): HasOne
     {
         return $this->hasOne(ServiceRecord::class);
+    }
+
+    public function workOrder(): HasOne
+    {
+        return $this->hasOne(WorkOrder::class);
     }
 }

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasPricingBreakdown;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class Product extends Model
 {
     use HasFactory;
+    use HasPricingBreakdown;
 
     protected $fillable = [
         'slug',
@@ -19,6 +21,11 @@ class Product extends Model
         'category_id',
         'type',
         'color',
+        'original_price',
+        'place_fee_type',
+        'place_fee_value',
+        'maintenance_fee_type',
+        'maintenance_fee_value',
         'price',
         'old_price',
         'stock',
@@ -42,6 +49,9 @@ class Product extends Model
         return [
             'specs' => 'array',
             'fits' => 'array',
+            'original_price' => 'decimal:2',
+            'place_fee_value' => 'decimal:2',
+            'maintenance_fee_value' => 'decimal:2',
             'price' => 'integer',
             'old_price' => 'integer',
             'stock' => 'integer',

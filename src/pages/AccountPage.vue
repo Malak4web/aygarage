@@ -206,7 +206,20 @@
                       <td><b>{{ bkg.bike }}</b></td>
                       <td>{{ bkg.service }}</td>
                       <td>{{ bkg.date }} · {{ bkg.time }}</td>
-                      <td><span class="tg" :class="{ 'tg-cancel': bkg.rawStatus === 'cancelled' }">{{ bkg.status }}</span></td>
+                      <td>
+                        <span
+                          class="tg"
+                          :class="{ 'tg-cancel': bkg.rawStatus === 'cancelled' }"
+                          :style="bkg.rawStatus === 'pending' ? 'background:#fef3c7;color:#92400e;' : ''"
+                        >{{ bkg.status }}</span>
+                        <div v-if="bkg.depositAmount > 0" style="font-size: 12px; color: var(--mu); margin-top: 4px;">
+                          عربون: {{ Number(bkg.depositAmount).toLocaleString('en') }} ج.م · {{ bkg.depositStatusLabel }}
+                        </div>
+                        <div v-if="bkg.workOrder" style="font-size: 12px; color: var(--mu); margin-top: 4px;">
+                          الورشة ({{ bkg.workOrder.number }}): <b>{{ bkg.workOrder.statusLabel }}</b>
+                          <span v-if="bkg.workOrder.technician"> · الفني: {{ bkg.workOrder.technician }}</span>
+                        </div>
+                      </td>
                       <td style="text-align: end">
                         {{ bkg.cost || (typeof bkg.price === 'number' ? (bkg.price > 0 ? `${bkg.price.toLocaleString('en')} ج.م` : 'حسب الفحص') : '—') }}
                       </td>
@@ -225,6 +238,61 @@
                     </tr>
                   </tbody>
                 </table>
+              </div>
+            </div>
+
+            <!-- Live Workshop Work Orders Tracking -->
+            <div v-if="userWorkOrders && userWorkOrders.length > 0" style="margin-top: 24px;">
+              <div class="sec-head" style="margin-bottom: 12px;">
+                <h2 style="font-size: 18px; margin: 0;">تتبع صيانة الورشة (أوامر الشغل)</h2>
+              </div>
+              <div style="display: grid; gap: 14px;">
+                <div v-for="wo in userWorkOrders" :key="wo.id" class="box" style="margin-bottom: 0;">
+                  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+                    <div>
+                      <b style="font-size: 15px;">أمر شغل {{ wo.number }}</b>
+                      <span style="font-size: 12px; color: var(--mu); margin-inline-start: 8px;">{{ wo.sourceLabel }}</span>
+                      <div style="font-size: 13px; color: var(--mu); margin-top: 2px;">
+                        {{ wo.bikeModel || 'موتوسيكل' }}<span v-if="wo.bikePlate"> · {{ wo.bikePlate }}</span>
+                        <span v-if="wo.technician"> · الفني: <b>{{ wo.technician }}</b></span>
+                      </div>
+                    </div>
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                      <span class="tg" :class="{ 'tg-cancel': wo.status === 'cancelled' }">{{ wo.statusLabel }}</span>
+                      <span class="tg" style="background: var(--sf);">{{ wo.paymentStatusLabel }}</span>
+                    </div>
+                  </div>
+
+                  <!-- Stage Steps -->
+                  <div v-if="wo.status !== 'cancelled'" class="wo-stages">
+                    <span
+                      v-for="stage in workOrderStages"
+                      :key="stage.key"
+                      class="wo-stage"
+                      :class="{
+                        done: getStageIndex(wo.status) > stage.idx,
+                        active: wo.status === stage.key || (wo.status === 'waiting_parts' && stage.key === 'in_progress')
+                      }"
+                    >
+                      {{ stage.label }}
+                    </span>
+                  </div>
+
+                  <div v-if="wo.diagnosis" style="font-size: 13px; background: var(--sf); padding: 10px 12px; border-radius: 8px; margin-top: 10px;">
+                    <b>تقرير الفحص:</b> {{ wo.diagnosis }}
+                  </div>
+
+                  <div v-if="wo.items && wo.items.length > 0" style="margin-top: 10px; font-size: 13px;">
+                    <div v-for="(item, idx) in wo.items" :key="idx" style="display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed var(--ln);">
+                      <span>{{ item.title }} × {{ item.qty }}</span>
+                      <b>{{ Number(item.lineTotal).toLocaleString('en') }} ج.م</b>
+                    </div>
+                    <div style="display: flex; justify-content: space-between; padding-top: 8px; font-size: 14px;">
+                      <b>الإجمالي</b>
+                      <b>{{ wo.totalFormatted }}</b>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -613,17 +681,33 @@ const toastStore = useToastStore()
 const loading = ref(true)
 const accountError = ref('')
 const userBookings = ref([])
+const userWorkOrders = ref([])
 const userOrders = ref([])
 const allProducts = ref([])
 const serviceHistoryList = ref([])
+
+const workOrderStages = [
+  { key: 'pending', label: 'في الانتظار', idx: 0 },
+  { key: 'inspecting', label: 'قيد الفحص', idx: 1 },
+  { key: 'in_progress', label: 'قيد التنفيذ', idx: 2 },
+  { key: 'ready', label: 'جاهز للاستلام', idx: 3 },
+  { key: 'delivered', label: 'تم التسليم', idx: 4 }
+]
+
+const getStageIndex = (status) => {
+  if (status === 'waiting_parts') return 2
+  const found = workOrderStages.find((s) => s.key === status)
+  return found ? found.idx : 0
+}
 
 const loadAccountData = async () => {
   loading.value = true
   accountError.value = ''
   try {
-    const [userData, bks, ords, hist] = await Promise.all([
+    const [userData, bks, wos, ords, hist] = await Promise.all([
       userStore.fetchUser(),
       api.getUserBookings(),
+      api.getUserWorkOrders(),
       api.getUserOrders(),
       api.getServiceHistory()
     ])
@@ -639,6 +723,7 @@ const loadAccountData = async () => {
       }
     }
     userBookings.value = bks
+    userWorkOrders.value = wos
     userOrders.value = ords
     allProducts.value = prods
     serviceHistoryList.value = hist
@@ -1012,7 +1097,36 @@ const downloadServicePdf = () => {
   }
   win.document.write(`<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>سجل الصيانة - جراج أبو يوسف</title>
 <style>body{font-family:Tahoma,Arial,sans-serif;padding:24px;color:#111}h1{font-size:20px;margin:0 0 4px}p{color:#555;margin:0 0 16px}
-table{width:100%;border-collapse:collapse;font-size:14px}th,td{border:1px solid #ccc;padding:8px;text-align:right}th{background:#f3f3f3}</style></head>
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{border:1px solid #ccc;padding:8px;text-align:right}th{background:#f3f3f3}.wo-stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.wo-stage {
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--ln);
+  color: var(--mu);
+  background: #ffffff;
+}
+
+.wo-stage.done {
+  background: var(--sf);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.wo-stage.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #ffffff;
+  font-weight: 700;
+}
+
+</style></head>
 <body><h1>سجل الصيانة · جراج أبو يوسف</h1><p>${esc(userStore.user?.name)} · ${esc(userStore.user?.phone)}</p>
 <table><thead><tr><th>التاريخ</th><th>العداد</th><th>الشغل</th><th>الفني</th><th>التكلفة</th></tr></thead><tbody>${rows}</tbody></table></body></html>`)
   win.document.close()
@@ -1484,6 +1598,35 @@ tr:last-child td {
     padding-top: 0;
     background: var(--salesoft);
   }
+}
+
+.wo-stages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.wo-stage {
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--ln);
+  color: var(--mu);
+  background: #ffffff;
+}
+
+.wo-stage.done {
+  background: var(--sf);
+  border-color: var(--ink);
+  color: var(--ink);
+}
+
+.wo-stage.active {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #ffffff;
+  font-weight: 700;
 }
 
 </style>

@@ -5,9 +5,10 @@ const API_BASE = import.meta.env.VITE_API_URL || ''
 
 async function request(endpoint, options = {}) {
   const url = `${API_BASE}/api${endpoint.startsWith('/') ? endpoint : '/' + endpoint}`
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData
   const headers = {
     'Accept': 'application/json',
-    'Content-Type': 'application/json',
+    ...(isFormData ? {} : { 'Content-Type': 'application/json' }),
     ...options.headers
   }
 
@@ -335,6 +336,15 @@ export const api = {
     return res?.data || res || []
   },
 
+  async getUserWorkOrders() {
+    try {
+      const res = await request('/me/work-orders')
+      return res?.data || res || []
+    } catch {
+      return []
+    }
+  },
+
   async getBostaLocations() {
     try {
       return await request('/bosta/locations')
@@ -350,9 +360,10 @@ export const api = {
   },
 
   async createBooking(bookingData) {
+    const isFormData = typeof FormData !== 'undefined' && bookingData instanceof FormData
     const res = await request('/bookings', {
       method: 'POST',
-      body: JSON.stringify(bookingData)
+      body: isFormData ? bookingData : JSON.stringify(bookingData)
     })
     return res?.data || res
   },

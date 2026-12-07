@@ -2,10 +2,12 @@
 
 namespace App\Filament\Resources\Bookings\Tables;
 
+use App\Filament\Resources\WorkOrders\WorkOrderResource;
 use App\Models\BikeModel;
 use App\Models\Booking;
 use App\Models\ServiceRecord;
 use App\Models\UserBike;
+use App\Models\WorkOrder;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -52,6 +54,11 @@ class BookingsTable
                 TextColumn::make('bike')
                     ->label('الموتوسيكل')
                     ->state(fn ($record) => $record->userBike ? ($record->userBike->plate ?: $record->userBike->bike_model_code) : ($record->custom_model ?: '—')),
+                TextColumn::make('workOrder.number')
+                    ->label('أمر الشغل')
+                    ->badge()
+                    ->color('primary')
+                    ->placeholder('لم يُفتح'),
                 TextColumn::make('status')
                     ->label('الحالة')
                     ->badge()
@@ -63,11 +70,29 @@ class BookingsTable
                         default => 'gray',
                     })
                     ->formatStateUsing(fn (string $state): string => match ($state) {
-                        'pending' => 'قيد الانتظار',
+                        'pending' => 'جاري التأكيد',
                         'confirmed' => 'مؤكد',
                         'done' => 'مكتمل',
                         'cancelled' => 'ملغي',
                         default => $state,
+                    }),
+                TextColumn::make('deposit_amount')
+                    ->label('عربون الحجز')
+                    ->formatStateUsing(fn ($state, Booking $record) => (float) $state > 0
+                        ? number_format((float) $state, 0) . ' ج.م' . ($record->deposit_method ? ' · ' . ($record->deposit_method === 'vodafone_cash' ? 'فودافون كاش' : ($record->deposit_method === 'instapay' ? 'إنستاباي' : 'كاش')) : '')
+                        : '—')
+                    ->description(fn (Booking $record) => match ($record->deposit_status) {
+                        'pending' => 'قيد مراجعة الإيصال',
+                        'verified' => 'تم تأكيد العربون',
+                        'rejected' => 'مرفوض',
+                        default => null,
+                    })
+                    ->url(fn (Booking $record) => $record->deposit_receipt ? asset('storage/' . ltrim($record->deposit_receipt, '/')) : null, shouldOpenInNewTab: true)
+                    ->color(fn (Booking $record) => match ($record->deposit_status) {
+                        'verified' => 'success',
+                        'pending' => 'warning',
+                        'rejected' => 'danger',
+                        default => 'gray',
                     }),
             ])
             ->defaultSort('date', 'desc')
@@ -88,13 +113,55 @@ class BookingsTable
                 SelectFilter::make('status')
                     ->label('الحالة')
                     ->options([
-                        'pending' => 'قيد الانتظار',
+                        'pending' => 'جاري التأكيد',
                         'confirmed' => 'مؤكد',
                         'done' => 'مكتمل',
                         'cancelled' => 'ملغي',
                     ]),
             ])
             ->recordActions([
+                Action::make('confirmBooking')
+                    ->label('تأكيد الحجز')
+                    ->icon('heroicon-o-check-circle')
+                    ->color('success')
+                    ->visible(fn (Booking $record) => $record->status === 'pending')
+                    ->requiresConfirmation()
+                    ->modalHeading(fn (Booking $record) => 'تأكيد الحجز #' . $record->number)
+                    ->modalDescription(fn (Booking $record) => (float) $record->deposit_amount > 0
+                        ? 'سيتم تأكيد الحجز واعتماد عربون جدية الحجز (' . number_format((float) $record->deposit_amount, 0) . ' ج.م) وتسجيله تلقائياً في أمر الشغل والخزينة.'
+                        : 'سيتم تأكيد موعد الحجز للعميل.')
+                    ->action(function (Booking $record): void {
+                        $updates = ['status' => 'confirmed'];
+                        if ((float) $record->deposit_amount > 0 || $record->deposit_receipt) {
+                            $updates['deposit_status'] = 'verified';
+                        }
+                        $record->update($updates);
+
+                        $wo = $record->workOrder ?: WorkOrder::createFromBooking($record);
+                        if ((float) $record->deposit_amount > 0 && (float) $wo->paid_amount < (float) $record->deposit_amount) {
+                            $isFullPaid = (float) $wo->total > 0 && (float) $record->deposit_amount >= (float) $wo->total;
+                            $wo->update([
+                                'paid_amount' => (float) $record->deposit_amount,
+                                'payment_status' => $isFullPaid ? 'paid' : 'partial',
+                                'payment_method' => $record->deposit_method ?: 'cash',
+                            ]);
+                        }
+
+                        Notification::make()
+                            ->title('تم تأكيد الحجز #' . $record->number . ' بنجاح')
+                            ->success()
+                            ->send();
+                    }),
+                Action::make('openWorkOrder')
+                    ->label(fn (Booking $record) => $record->workOrder ? 'فتح أمر الشغل' : 'تحويل لأمر شغل')
+                    ->icon('heroicon-o-wrench-screwdriver')
+                    ->color('primary')
+                    ->visible(fn (Booking $record) => $record->status !== 'cancelled')
+                    ->action(function (Booking $record) {
+                        $wo = $record->workOrder ?: WorkOrder::createFromBooking($record);
+
+                        return redirect()->to(WorkOrderResource::getUrl('edit', ['record' => $wo]));
+                    }),
                 Action::make('completeAndRecord')
                     ->label('تم – سجّل في سجل الصيانة')
                     ->icon('heroicon-o-check-badge')

@@ -641,9 +641,12 @@ const handleConfirmOrder = async () => {
 
 .form-select {
   width: 100%;
+  -webkit-appearance: none;
+  -moz-appearance: none;
   appearance: none;
   border: none;
   background: transparent;
+  background-image: none;
   font-size: 14.5px;
   color: var(--ink);
   cursor: pointer;

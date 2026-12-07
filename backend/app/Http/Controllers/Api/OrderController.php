@@ -172,12 +172,16 @@ class OrderController extends Controller
 
                 $lineTotal = $unitPrice * $qty;
                 $subtotal += $lineTotal;
+                $breakdown = $product->getPricingBreakdown((float) $unitPrice);
 
                 $orderItemsData[] = [
                     'product_id' => $product->id,
                     'option_code' => $optionCode,
                     'name_snapshot' => $nameSnapshot,
                     'unit_price' => $unitPrice,
+                    'original_unit_price' => $breakdown['original'],
+                    'place_share_unit' => $breakdown['place_share'],
+                    'maintenance_share_unit' => $breakdown['maintenance_share'],
                     'qty' => $qty,
                     'line_total' => $lineTotal,
                 ];

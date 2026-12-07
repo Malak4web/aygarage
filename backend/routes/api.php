@@ -16,6 +16,7 @@ use App\Http\Controllers\Api\SellRequestController;
 use App\Http\Controllers\Api\ServiceController;
 use App\Http\Controllers\Api\ServiceRecordController;
 use App\Http\Controllers\Api\SettingController;
+use App\Http\Controllers\Api\WorkOrderController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -72,6 +73,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/bookings', [BookingController::class, 'store']);
     Route::post('/me/bookings/{number}/cancel', [BookingController::class, 'cancel']);
 
-    // Service Records
+    // Service Records & Workshop Work Orders
     Route::get('/me/service-records', [ServiceRecordController::class, 'index']);
+    Route::get('/me/work-orders', [WorkOrderController::class, 'index']);
 });
