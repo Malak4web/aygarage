@@ -172,8 +172,8 @@
                 </select>
               </div>
               <div class="fld">
-                <label for="new-bk-plate">رقم اللوحة</label>
-                <input id="new-bk-plate" v-model="newBikePlate" type="text" class="form-input-full" placeholder="مثال: س ط ع 1234" />
+                <label for="new-bk-plate">رقم اللوحة *</label>
+                <input id="new-bk-plate" v-model="newBikePlate" type="text" required class="form-input-full" placeholder="مثال: س ط ع 1234" />
               </div>
               <div class="fld">
                 <label for="new-bk-odo">قراءة العداد (كم)</label>

@@ -15,13 +15,12 @@ class WorkOrder extends Model
     use HasFactory;
 
     public const STATUS_LABELS = [
-        'pending' => 'في الانتظار',
-        'inspecting' => 'قيد الفحص',
-        'in_progress' => 'قيد التنفيذ',
-        'waiting_parts' => 'بانتظار قطع غيار',
-        'ready' => 'جاهز للاستلام',
-        'delivered' => 'تم التسليم',
-        'cancelled' => 'ملغي',
+        'pending' => 'تم الحجز',
+        'inspecting' => 'تم الوصول',
+        'in_progress' => 'بدأ الصيانة',
+        'waiting_parts' => 'بانتظار قطع الغيار',
+        'delivered' => 'تم الانتهاء',
+        'cancelled' => 'إلغاء الصيانة',
     ];
 
     public const STATUS_COLORS = [
@@ -29,7 +28,6 @@ class WorkOrder extends Model
         'inspecting' => 'info',
         'in_progress' => 'warning',
         'waiting_parts' => 'danger',
-        'ready' => 'primary',
         'delivered' => 'success',
         'cancelled' => 'danger',
     ];

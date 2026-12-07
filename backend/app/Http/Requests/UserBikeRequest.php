@@ -46,7 +46,7 @@ class UserBikeRequest extends FormRequest
             'bikeModelCode' => [$isCreate ? 'required' : 'sometimes', 'string', 'max:100'],
             'model' => ['nullable', 'string', 'max:100'],
             'year' => ['sometimes', 'required', 'integer', 'min:1990', 'max:2030'],
-            'plate' => ['nullable', 'string', 'max:50'],
+            'plate' => [$isCreate ? 'required' : 'sometimes', 'string', 'max:50'],
             'odometer' => ['nullable', 'integer', 'min:0'],
             'color' => ['nullable', 'string', 'max:50'],
             'licenseUntil' => ['nullable', 'string', 'max:50'],
@@ -59,6 +59,7 @@ class UserBikeRequest extends FormRequest
         return [
             'bikeModelCode.required' => 'موديل الموتوسيكل مطلوب',
             'bikeModelCode.exists' => 'موديل الموتوسيكل غير صالح',
+            'plate.required' => 'رقم لوحة الموتوسيكل مطلوب',
             'year.required' => 'سنة الصنع مطلوبة',
             'year.integer' => 'سنة الصنع غير صالحة',
             'year.min' => 'سنة الصنع غير صالحة',

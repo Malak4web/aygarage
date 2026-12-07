@@ -278,7 +278,7 @@
                       class="wo-stage"
                       :class="{
                         done: getStageIndex(wo.status) > stage.idx,
-                        active: wo.status === stage.key || (wo.status === 'waiting_parts' && stage.key === 'in_progress')
+                        active: wo.status === stage.key
                       }"
                     >
                       {{ stage.label }}
@@ -694,15 +694,15 @@ const allProducts = ref([])
 const serviceHistoryList = ref([])
 
 const workOrderStages = [
-  { key: 'pending', label: 'في الانتظار', idx: 0 },
-  { key: 'inspecting', label: 'قيد الفحص', idx: 1 },
-  { key: 'in_progress', label: 'قيد التنفيذ', idx: 2 },
-  { key: 'ready', label: 'جاهز للاستلام', idx: 3 },
-  { key: 'delivered', label: 'تم التسليم', idx: 4 }
+  { key: 'pending', label: 'تم الحجز', idx: 0 },
+  { key: 'inspecting', label: 'تم الوصول', idx: 1 },
+  { key: 'in_progress', label: 'بدأ الصيانة', idx: 2 },
+  { key: 'waiting_parts', label: 'بانتظار قطع الغيار', idx: 3 },
+  { key: 'delivered', label: 'تم الانتهاء', idx: 4 }
 ]
 
 const getStageIndex = (status) => {
-  if (status === 'waiting_parts') return 2
+  if (status === 'ready') return 4
   const found = workOrderStages.find((s) => s.key === status)
   return found ? found.idx : 0
 }
