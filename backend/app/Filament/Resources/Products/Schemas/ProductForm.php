@@ -101,6 +101,7 @@ class ProductForm
                 Repeater::make('options')
                     ->relationship('options')
                     ->label('خيارات وسعات المنتج (مثل 1 لتر، 4 لتر)')
+                    ->defaultItems(0)
                     ->schema([
                         TextInput::make('code')
                             ->label('الكود (مثل 1l, 4l)')
@@ -129,6 +130,7 @@ class ProductForm
                 Repeater::make('images')
                     ->relationship('images')
                     ->label('صور المنتج')
+                    ->defaultItems(0)
                     ->orderColumn('sort')
                     ->reorderable()
                     ->addActionLabel('إضافة صورة')

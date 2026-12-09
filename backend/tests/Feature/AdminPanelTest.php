@@ -6,6 +6,7 @@ use App\Filament\Pages\ManageSettings;
 use App\Filament\Resources\Bookings\Pages\CreateBooking;
 use App\Filament\Resources\Bookings\Pages\ListBookings;
 use App\Filament\Resources\Orders\Pages\EditOrder;
+use App\Filament\Resources\Products\Pages\CreateProduct;
 use App\Models\Booking;
 use App\Models\Category;
 use App\Models\Order;
@@ -78,6 +79,32 @@ class AdminPanelTest extends TestCase
 
         $response = $this->actingAs($admin)->get('/admin/products/create');
         $response->assertStatus(200);
+
+        $category = Category::firstOrFail();
+
+        $this->actingAs($admin);
+
+        Livewire::test(CreateProduct::class)
+            ->fillForm([
+                'name' => 'منتج تجريبي بدون كود',
+                'slug' => 'test-product-no-sku',
+                'category_id' => $category->id,
+                'brand' => 'Zontes',
+                'sku' => null,
+                'type' => null,
+                'place_fee_value' => null,
+                'maintenance_fee_value' => null,
+                'price' => 750,
+                'stock' => 5,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('products', [
+            'slug' => 'test-product-no-sku',
+            'price' => 750,
+            'stock' => 5,
+        ]);
     }
 
     public function test_livewire_can_change_pickup_order_status(): void

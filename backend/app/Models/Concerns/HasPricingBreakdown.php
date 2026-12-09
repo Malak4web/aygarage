@@ -7,6 +7,11 @@ trait HasPricingBreakdown
     public static function bootHasPricingBreakdown(): void
     {
         static::saving(function ($model) {
+            $model->place_fee_type = $model->place_fee_type ?: 'fixed';
+            $model->place_fee_value = ($model->place_fee_value === null || $model->place_fee_value === '') ? 0 : $model->place_fee_value;
+            $model->maintenance_fee_type = $model->maintenance_fee_type ?: 'fixed';
+            $model->maintenance_fee_value = ($model->maintenance_fee_value === null || $model->maintenance_fee_value === '') ? 0 : $model->maintenance_fee_value;
+
             if ($model->original_price !== null && $model->original_price !== '') {
                 $breakdown = static::calculatePricingBreakdown(
                     (float) $model->original_price,
