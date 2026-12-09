@@ -105,6 +105,30 @@ class AdminPanelTest extends TestCase
             'price' => 750,
             'stock' => 5,
         ]);
+
+        // Product without price (WhatsApp inquiry)
+        Livewire::test(CreateProduct::class)
+            ->fillForm([
+                'name' => 'قطعة غيار بالطلب',
+                'slug' => 'whatsapp-only-part',
+                'category_id' => $category->id,
+                'brand' => 'Zontes',
+                'hide_price' => true,
+                'price' => null,
+                'stock' => 2,
+            ])
+            ->call('create')
+            ->assertHasNoFormErrors();
+
+        $this->assertDatabaseHas('products', [
+            'slug' => 'whatsapp-only-part',
+            'hide_price' => true,
+            'price' => 0,
+        ]);
+
+        $this->getJson('/api/products/whatsapp-only-part')
+            ->assertOk()
+            ->assertJsonPath('hidePrice', true);
     }
 
     public function test_livewire_can_change_pickup_order_status(): void

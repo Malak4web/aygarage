@@ -57,6 +57,7 @@ class OrderForm
                         $defaults = [
                             'cod' => 'دفع عند الاستلام',
                             'pickup' => 'الدفع عند الاستلام في الجراج',
+                            'vodafone_cash' => 'فودافون كاش',
                             'vodafone' => 'فودافون كاش',
                             'instapay' => 'إنستاباي',
                             'card' => 'بطاقة بنكية',

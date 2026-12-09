@@ -30,8 +30,12 @@ export const storeConfig = reactive({
   years: [2026, 2025, 2024, 2023, 2022, 2021, 2020],
   paymentMethods: [
     { id: 'cod', title: 'كاش عند الاستلام', desc: 'ادفع للمندوب لما الطلب يوصلك' },
-    { id: 'pickup', title: 'الدفع عند الاستلام في الجراج', desc: 'استلم طلبك وادفع كاش في مقر الجراج' }
+    { id: 'pickup', title: 'الدفع عند الاستلام في الجراج', desc: 'استلم طلبك وادفع كاش في مقر الجراج' },
+    { id: 'vodafone_cash', title: 'فودافون كاش', desc: 'حوّل قيمة الطلب على محفظة فودافون كاش' },
+    { id: 'instapay', title: 'إنستاباي (InstaPay)', desc: 'حوّل قيمة الطلب فوراً عبر إنستاباي' }
   ],
+  vodafoneCashNumber: '',
+  instapayAddress: '',
   governorates: [
     {
       name: 'القاهرة',

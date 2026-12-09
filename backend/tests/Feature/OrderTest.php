@@ -492,4 +492,43 @@ class OrderTest extends TestCase
         $this->assertEquals(500, $order['discount']);
         $this->assertEquals(0, $order['totalNum']);
     }
+
+    public function test_vodafone_cash_and_instapay_orders_succeed_for_home_and_pickup(): void
+    {
+        $resVf = $this->actingAs($this->userA, 'sanctum')->postJson('/api/orders', [
+            'items' => [['productId' => $this->product->id, 'qty' => 1]],
+            'name' => 'عميل تجريبي',
+            'phone' => '01011111111',
+            'delivery_method' => 'home',
+            'payment_method' => 'vodafone_cash',
+            'governorate' => 'القاهرة',
+            'area' => 'مدينة نصر',
+            'street' => 'شارع الثورة',
+        ]);
+        $resVf->assertStatus(201)->assertJsonPath('data.paymentMethod', 'vodafone_cash');
+
+        $resIp = $this->actingAs($this->userA, 'sanctum')->postJson('/api/orders', [
+            'items' => [['productId' => $this->product->id, 'qty' => 1]],
+            'name' => 'عميل تجريبي',
+            'phone' => '01011111111',
+            'delivery_method' => 'pickup',
+            'payment_method' => 'instapay',
+        ]);
+        $resIp->assertStatus(201)->assertJsonPath('data.paymentMethod', 'instapay');
+    }
+
+    public function test_cannot_order_hide_price_product(): void
+    {
+        $this->product->update(['hide_price' => true, 'price' => 0]);
+
+        $res = $this->actingAs($this->userA, 'sanctum')->postJson('/api/orders', [
+            'items' => [['productId' => $this->product->id, 'qty' => 1]],
+            'name' => 'عميل تجريبي',
+            'phone' => '01011111111',
+            'delivery_method' => 'pickup',
+            'payment_method' => 'pickup',
+        ]);
+
+        $res->assertStatus(422)->assertJsonValidationErrors(['items.0']);
+    }
 }

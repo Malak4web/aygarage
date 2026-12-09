@@ -63,6 +63,16 @@
 
         <div class="delivery-info">
           <div>طريقة الاستلام: <b>{{ order.deliveryMethod === 'pickup' ? 'استلام من الجراج' : 'توصيل للبيت' }}</b></div>
+          <div>طريقة الدفع: <b>{{ paymentMethodLabel }}</b></div>
+          <div v-if="transferAccount" class="transfer-box">
+            <span>{{ order.paymentMethod === 'vodafone_cash' ? 'رقم فودافون كاش للتحويل:' : 'حساب إنستاباي للتحويل:' }}</span>
+            <div class="transfer-box-row">
+              <b dir="ltr">{{ transferAccount }}</b>
+              <button type="button" class="btn-copy-sm" @click="copyAccount">
+                {{ copied ? 'تم النسخ ✓' : 'نسخ' }}
+              </button>
+            </div>
+          </div>
           <div v-if="order.deliveryMethod === 'pickup'">
             مقر الاستلام: <b>جراج أبو يوسف، فرع مصر القديمة</b>
           </div>
@@ -110,7 +120,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRoute, RouterLink } from 'vue-router'
 import { storeConfig } from '@/config/store.js'
 import { api } from '@/api/index.js'
@@ -121,6 +131,35 @@ const route = useRoute()
 const order = ref(null)
 const loading = ref(true)
 const notFound = ref(false)
+const copied = ref(false)
+
+const paymentMethodLabel = computed(() => {
+  const pm = order.value?.paymentMethod
+  if (pm === 'vodafone_cash') return 'فودافون كاش'
+  if (pm === 'instapay') return 'إنستاباي (InstaPay)'
+  if (pm === 'pickup') return 'الدفع عند الاستلام في الجراج'
+  return 'كاش عند الاستلام'
+})
+
+const transferAccount = computed(() => {
+  const pm = order.value?.paymentMethod
+  if (pm === 'vodafone_cash') {
+    return storeConfig.vodafoneCashNumber || storeConfig.bookingVodafoneCashNumber || storeConfig.phone || ''
+  }
+  if (pm === 'instapay') {
+    return storeConfig.instapayAddress || storeConfig.bookingInstapayAddress || storeConfig.phone || ''
+  }
+  return ''
+})
+
+const copyAccount = async () => {
+  if (!transferAccount.value) return
+  try {
+    await navigator.clipboard.writeText(transferAccount.value)
+    copied.value = true
+    setTimeout(() => { copied.value = false }, 2000)
+  } catch (e) {}
+}
 
 onMounted(async () => {
   loading.value = true
@@ -273,6 +312,35 @@ onMounted(async () => {
 
 .delivery-info b {
   color: var(--ink);
+}
+
+.transfer-box {
+  margin-top: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px dashed var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.transfer-box-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.btn-copy-sm {
+  background: var(--ink);
+  color: #ffffff;
+  border: none;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
 }
 
 .order-perks-box {

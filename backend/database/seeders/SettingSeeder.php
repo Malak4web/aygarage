@@ -39,7 +39,11 @@ class SettingSeeder extends Seeder
             'payment_methods' => [
                 ['id' => 'cod', 'title' => 'كاش عند الاستلام', 'desc' => 'ادفع للمندوب لما الطلب يوصل'],
                 ['id' => 'pickup', 'title' => 'الدفع عند الاستلام في الجراج', 'desc' => 'استلم طلبك وادفع كاش في مقر الجراج'],
+                ['id' => 'vodafone_cash', 'title' => 'فودافون كاش', 'desc' => 'حوّل قيمة الطلب على محفظة فودافون كاش'],
+                ['id' => 'instapay', 'title' => 'إنستاباي (InstaPay)', 'desc' => 'حوّل قيمة الطلب فوراً عبر إنستاباي'],
             ],
+            'vodafone_cash_number' => '01000000000',
+            'instapay_address' => '',
             'governorates' => [
                 [
                     'name' => 'القاهرة',

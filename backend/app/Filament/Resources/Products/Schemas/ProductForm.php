@@ -47,15 +47,22 @@ class ProductForm
                 TextInput::make('color')
                     ->label('اللون')
                     ->maxLength(100),
+                Toggle::make('hide_price')
+                    ->label('منتج بدون سعر (تواصل عبر واتساب)')
+                    ->helperText('عند التفعيل، يظهر المنتج في المتجر بدون سعر مع زر واتساب مباشر بدلاً من الإضافة للسلة')
+                    ->live()
+                    ->default(false)
+                    ->columnSpanFull(),
                 PricingBreakdownFields::make(
-                    priceRequired: true,
+                    priceRequired: fn ($get) => ! (bool) $get('hide_price'),
                     priceHelper: 'السعر الأساسي بيظهر للعميل في الكارت، وأسعار الأحجام من الخيارات بالأسفل',
-                ),
+                )->hidden(fn ($get) => (bool) $get('hide_price')),
                 TextInput::make('old_price')
                     ->label('السعر قبل الخصم (ج.م)')
                     ->numeric()
                     ->minValue(0)
-                    ->gt('price'),
+                    ->gt('price')
+                    ->hidden(fn ($get) => (bool) $get('hide_price')),
                 TextInput::make('stock')
                     ->label('المخزون')
                     ->numeric()

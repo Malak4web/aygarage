@@ -2,7 +2,7 @@
   <div class="pc">
     <div class="im">
       <!-- Badge: Discount % or Custom label (e.g. الأكثر مبيعاً / جديد) -->
-      <span v-if="discountPercentage > 0" class="badge">
+      <span v-if="!product.hidePrice && discountPercentage > 0" class="badge">
         -{{ discountPercentage }}%
       </span>
       <span v-else-if="product.badge" class="badge n">
@@ -49,12 +49,29 @@
     <FitBadge :product="product" :fits="product.fits" />
 
     <!-- Price -->
-    <div class="price">
+    <div v-if="!product.hidePrice" class="price">
       <PriceTag :price="product.price" :old-price="product.oldPrice" />
     </div>
+    <div v-else class="price price-inquiry">
+      <span class="inquiry-label">تواصل لمعرفة السعر</span>
+    </div>
+
+    <!-- WhatsApp CTA for hidePrice products -->
+    <a
+      v-if="product.hidePrice"
+      :href="whatsappUrl"
+      target="_blank"
+      rel="noopener"
+      class="btn sm wa-btn"
+      @click.stop
+    >
+      <AppIcon name="whatsapp" :size="16" class="wa-icon" />
+      <span class="add-label">تواصل واتساب</span>
+    </a>
 
     <!-- Add to cart button -->
     <button
+      v-else
       type="button"
       class="btn sm"
       @click="handleAddToCart"
@@ -72,6 +89,7 @@ import { computed } from 'vue'
 import { RouterLink } from 'vue-router'
 import { useCartStore } from '@/stores/cart.js'
 import { useFavoritesStore } from '@/stores/favorites.js'
+import { buildProductWhatsappUrl } from '@/utils/whatsapp.js'
 import ProductIllustration from '@/components/common/ProductIllustration.vue'
 import RatingStars from '@/components/common/RatingStars.vue'
 import FitBadge from '@/components/common/FitBadge.vue'
@@ -100,6 +118,8 @@ const discountPercentage = computed(() => {
   }
   return 0
 })
+
+const whatsappUrl = computed(() => buildProductWhatsappUrl(props.product))
 
 const handleAddToCart = () => {
   const defaultOption = props.product.options && props.product.options.length > 0 ? props.product.options[0] : null
@@ -215,6 +235,29 @@ const handleAddToCart = () => {
 .pc .btn {
   margin-top: auto;
   width: 100%;
+}
+
+.pc .wa-btn {
+  background: #25d366;
+  border-color: #25d366;
+  color: #ffffff;
+  text-decoration: none;
+}
+
+.pc .wa-btn:hover {
+  background: #1ebe5d;
+  border-color: #1ebe5d;
+}
+
+.price-inquiry {
+  display: flex;
+  align-items: center;
+}
+
+.inquiry-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: #128c7e;
 }
 
 .add-icon-phone {

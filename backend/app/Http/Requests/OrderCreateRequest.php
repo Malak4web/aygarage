@@ -69,13 +69,14 @@ class OrderCreateRequest extends FormRequest
 
     public function rules(): array
     {
+        $supportedPaymentMethods = ['cod', 'pickup', 'vodafone_cash', 'instapay'];
         $configuredMethods = Setting::get('payment_methods', []);
         $allowedPaymentMethods = collect(is_array($configuredMethods) ? $configuredMethods : [])
             ->filter(fn ($m) => is_array($m) && is_string($m['id'] ?? null))
             ->pluck('id')
-            ->intersect(['cod', 'pickup'])
+            ->intersect($supportedPaymentMethods)
             ->values()
-            ->all() ?: ['cod', 'pickup'];
+            ->all() ?: $supportedPaymentMethods;
 
         $rules = [
             'items' => ['required', 'array', 'min:1', 'max:50'],
@@ -99,12 +100,12 @@ class OrderCreateRequest extends FormRequest
             $rules['governorate'] = ['required', 'string', 'max:100'];
             $rules['area'] = ['required', 'string', 'max:100'];
             $rules['street'] = ['required', 'string', 'max:255'];
-            $rules['payment_method'][] = 'in:cod';
+            $rules['payment_method'][] = 'in:cod,vodafone_cash,instapay';
         } else {
             $rules['governorate'] = ['nullable', 'string', 'max:100'];
             $rules['area'] = ['nullable', 'string', 'max:100'];
             $rules['street'] = ['nullable', 'string', 'max:255'];
-            $rules['payment_method'][] = 'in:pickup';
+            $rules['payment_method'][] = 'in:pickup,vodafone_cash,instapay';
         }
 
         return $rules;
@@ -140,10 +141,10 @@ class OrderCreateRequest extends FormRequest
 
             // Validate delivery and payment method alignment only if payment_method is fundamentally valid
             if (!$validator->errors()->has('payment_method')) {
-                if ($delivery === 'home' && $payment !== 'cod') {
-                    $validator->errors()->add('payment_method', 'طريقة الدفع غير متوافقة مع التوصيل المنزلي (المتاح كاش عند الاستلام فقط)');
-                } elseif ($delivery === 'pickup' && $payment !== 'pickup') {
-                    $validator->errors()->add('payment_method', 'طريقة الدفع غير متوافقة مع استلام الجراج (المتاح الدفع عند الاستلام في الجراج)');
+                if ($delivery === 'home' && !in_array($payment, ['cod', 'vodafone_cash', 'instapay'], true)) {
+                    $validator->errors()->add('payment_method', 'طريقة الدفع غير متوافقة مع التوصيل المنزلي (المتاح كاش عند الاستلام، فودافون كاش، أو إنستاباي)');
+                } elseif ($delivery === 'pickup' && !in_array($payment, ['pickup', 'vodafone_cash', 'instapay'], true)) {
+                    $validator->errors()->add('payment_method', 'طريقة الدفع غير متوافقة مع استلام الجراج (المتاح الدفع في الجراج، فودافون كاش، أو إنستاباي)');
                 }
             }
 
@@ -193,7 +194,7 @@ class OrderCreateRequest extends FormRequest
             'delivery_method.required' => 'طريقة التوصيل مطلوبة',
             'delivery_method.in' => 'طريقة التوصيل غير صالحة',
             'payment_method.required' => 'طريقة الدفع مطلوبة',
-            'payment_method.in' => 'طريقة الدفع غير صالحة، المتاح حالياً هو الدفع عند الاستلام فقط',
+            'payment_method.in' => 'طريقة الدفع غير صالحة، المتاح هو الدفع عند الاستلام، فودافون كاش، أو إنستاباي',
             'governorate.required' => 'المحافظة مطلوبة للتوصيل المنزلي',
             'area.required' => 'المنطقة مطلوبة للتوصيل المنزلي',
             'street.required' => 'العنوان بالتفصيل مطلوب للتوصيل المنزلي',

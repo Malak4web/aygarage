@@ -125,7 +125,7 @@
           </a>
         </div>
 
-        <div class="price">
+        <div v-if="!product.hidePrice" class="price">
           <PriceTag
             :price="currentPrice"
             :old-price="currentOldPrice"
@@ -176,8 +176,19 @@
           </span>
         </div>
 
-        <!-- Quantity & Buy Buttons -->
-        <div class="buy">
+        <!-- Quantity & Buy Buttons / WhatsApp CTA for hidePrice -->
+        <div v-if="product.hidePrice" class="buy buy-wa">
+          <a
+            :href="productWhatsappUrl"
+            target="_blank"
+            rel="noopener"
+            class="btn wa-cta-btn"
+          >
+            <AppIcon name="whatsapp" :size="20" />
+            <span>تواصل عبر واتساب لمعرفة السعر والطلب</span>
+          </a>
+        </div>
+        <div v-else class="buy">
           <QtyStepper
             v-model="quantity"
             :min="product.stock > 0 ? 1 : 0"
@@ -232,7 +243,19 @@
     </div>
 
     <!-- Sticky Mobile Buy Bar -->
-    <div class="mobile-sticky-buy">
+    <div v-if="product.hidePrice" class="mobile-sticky-buy">
+      <a
+        :href="productWhatsappUrl"
+        target="_blank"
+        rel="noopener"
+        class="btn sm wa-cta-btn"
+        style="width: 100%;"
+      >
+        <AppIcon name="whatsapp" :size="18" />
+        <span>تواصل عبر واتساب لمعرفة السعر</span>
+      </a>
+    </div>
+    <div v-else class="mobile-sticky-buy">
       <div class="mobile-sticky-info">
         <span class="mobile-sticky-price">{{ (currentPrice * quantity).toLocaleString('en') }} ج.م</span>
         <small>{{ quantity }} قطع</small>
@@ -353,6 +376,7 @@ import { useCartStore } from '@/stores/cart.js'
 import { useToastStore } from '@/stores/toast.js'
 import { doesFit } from '@/utils/fit.js'
 import { useModalTrap } from '@/utils/modal.js'
+import { buildProductWhatsappUrl } from '@/utils/whatsapp.js'
 import Breadcrumbs from '@/components/common/Breadcrumbs.vue'
 import ProductIllustration from '@/components/common/ProductIllustration.vue'
 import RatingStars from '@/components/common/RatingStars.vue'
@@ -399,6 +423,8 @@ const bikePickerModalRef = ref(null)
 useModalTrap(showBikePicker, bikePickerModalRef, () => {
   showBikePicker.value = false
 })
+
+const productWhatsappUrl = computed(() => buildProductWhatsappUrl(product.value))
 
 const productTabs = computed(() => {
   const count = product.value?.reviewCount || 0
@@ -1033,5 +1059,26 @@ const handleBuyNow = () => {
 
 .close-modal-btn {
   width: 100%;
+}
+
+.buy-wa {
+  display: flex;
+}
+
+.wa-cta-btn {
+  flex: 1;
+  background: #25d366;
+  border-color: #25d366;
+  color: #ffffff;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.wa-cta-btn:hover {
+  background: #1ebe5d;
+  border-color: #1ebe5d;
 }
 </style>

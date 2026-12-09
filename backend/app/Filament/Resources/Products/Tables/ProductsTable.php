@@ -38,8 +38,8 @@ class ProductsTable
                     ->toggleable(isToggledHiddenByDefault: true),
                 TextColumn::make('price')
                     ->label('السعر للعميل')
-                    ->formatStateUsing(fn ($state) => number_format((int) $state) . ' ج.م')
-                    ->description(fn ($record) => $record->original_price !== null
+                    ->formatStateUsing(fn ($state, $record) => $record->hide_price ? 'بدون سعر (واتساب)' : number_format((int) $state) . ' ج.م')
+                    ->description(fn ($record) => (! $record->hide_price && $record->original_price !== null)
                         ? sprintf('أصلي %s | مكان %s | صيانة %s', number_format((float) $record->original_price, 0), number_format($record->place_fee_amount, 0), number_format($record->maintenance_fee_amount, 0))
                         : null)
                     ->sortable(),

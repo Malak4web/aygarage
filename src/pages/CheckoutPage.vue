@@ -137,6 +137,26 @@
               :desc="pm.desc"
             />
           </div>
+
+          <div
+            v-if="paymentMethod === 'vodafone_cash' || paymentMethod === 'instapay'"
+            class="transfer-info-box"
+          >
+            <div class="transfer-info-title">
+              {{ paymentMethod === 'vodafone_cash' ? 'بيانات التحويل عبر فودافون كاش' : 'بيانات التحويل عبر إنستاباي (InstaPay)' }}
+            </div>
+            <div v-if="selectedTransferAccount" class="transfer-account-row">
+              <span class="transfer-account-val" dir="ltr">{{ selectedTransferAccount }}</span>
+              <button type="button" class="btn-copy-acc" @click="copyTransferAccount">
+                {{ copiedAccount ? 'تم النسخ ✓' : 'نسخ' }}
+              </button>
+            </div>
+            <p class="transfer-hint">
+              بعد تأكيد الطلب، حوّل إجمالي الطلب على
+              {{ paymentMethod === 'vodafone_cash' ? 'رقم فودافون كاش' : 'حساب إنستاباي' }}
+              الموضح أعلاه، وهنتواصل معاك لتأكيد الاستلام والشحن فوراً.
+            </p>
+          </div>
         </div>
       </div>
 
@@ -363,17 +383,39 @@ const submitError = ref('')
 const lineErrors = ref({})
 
 const filteredPaymentMethods = computed(() => {
-  if (deliveryMethod.value === 'home') {
-    return (storeConfig.paymentMethods || []).filter((pm) => pm.id === 'cod')
-  }
-  return (storeConfig.paymentMethods || []).filter((pm) => pm.id === 'pickup')
+  const allowed = deliveryMethod.value === 'home'
+    ? ['cod', 'vodafone_cash', 'instapay']
+    : ['pickup', 'vodafone_cash', 'instapay']
+  return (storeConfig.paymentMethods || []).filter((pm) => allowed.includes(pm.id))
 })
 
+const selectedTransferAccount = computed(() => {
+  if (paymentMethod.value === 'vodafone_cash') {
+    return storeConfig.vodafoneCashNumber || storeConfig.bookingVodafoneCashNumber || storeConfig.phone || ''
+  }
+  if (paymentMethod.value === 'instapay') {
+    return storeConfig.instapayAddress || storeConfig.bookingInstapayAddress || storeConfig.phone || ''
+  }
+  return ''
+})
+
+const copiedAccount = ref(false)
+const copyTransferAccount = async () => {
+  if (!selectedTransferAccount.value) return
+  try {
+    await navigator.clipboard.writeText(selectedTransferAccount.value)
+    copiedAccount.value = true
+    setTimeout(() => { copiedAccount.value = false }, 2000)
+  } catch (e) {}
+}
+
 watch(
-  deliveryMethod,
-  (val) => {
-    if (val === 'home') paymentMethod.value = 'cod'
-    else if (val === 'pickup') paymentMethod.value = 'pickup'
+  [deliveryMethod, filteredPaymentMethods],
+  () => {
+    const validIds = filteredPaymentMethods.value.map((pm) => pm.id)
+    if (!validIds.includes(paymentMethod.value)) {
+      paymentMethod.value = validIds[0] || (deliveryMethod.value === 'home' ? 'cod' : 'pickup')
+    }
   },
   { immediate: true }
 )
@@ -715,6 +757,60 @@ const handleConfirmOrder = async () => {
 .rad .r {
   margin-inline-start: auto;
   font-weight: 700;
+}
+
+.transfer-info-box {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--sf);
+  border: 1px dashed var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.transfer-info-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.transfer-account-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: #ffffff;
+  border: 1px solid var(--ln);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.transfer-account-val {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: 0.3px;
+}
+
+.btn-copy-acc {
+  background: var(--ink);
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.transfer-hint {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--mu);
+  line-height: 1.6;
 }
 
 /* Summary Box */

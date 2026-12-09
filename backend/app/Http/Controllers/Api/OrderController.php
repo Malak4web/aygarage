@@ -109,6 +109,12 @@ class OrderController extends Controller
                     ]);
                 }
 
+                if ($product->hide_price) {
+                    throw ValidationException::withMessages([
+                        "items.{$idx}" => "المنتج {$product->name} بدون سعر محدد، يرجى التواصل عبر واتساب لمعرفة السعر والطلب",
+                    ]);
+                }
+
                 $qty = max(1, (int) ($item['qty'] ?? 1));
                 $itemResolvedProducts[$idx] = $product;
                 $requiredStockPerProduct[$product->id] = ($requiredStockPerProduct[$product->id] ?? 0) + $qty;

@@ -28,6 +28,7 @@ class Product extends Model
         'maintenance_fee_type',
         'maintenance_fee_value',
         'price',
+        'hide_price',
         'old_price',
         'stock',
         'rating',
@@ -56,6 +57,7 @@ class Product extends Model
             'place_fee_value' => 'decimal:2',
             'maintenance_fee_value' => 'decimal:2',
             'price' => 'integer',
+            'hide_price' => 'boolean',
             'old_price' => 'integer',
             'stock' => 'integer',
             'rating' => 'float',
@@ -65,6 +67,15 @@ class Product extends Model
             'is_weekly_offer' => 'boolean',
             'is_active' => 'boolean',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::saving(function (Product $product) {
+            if ($product->hide_price && ($product->price === null || $product->price === '')) {
+                $product->price = 0;
+            }
+        });
     }
 
     public function seller(): BelongsTo

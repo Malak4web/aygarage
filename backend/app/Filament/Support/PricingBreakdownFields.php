@@ -9,7 +9,7 @@ use Filament\Schemas\Components\Section;
 
 class PricingBreakdownFields
 {
-    public static function make(bool $priceRequired = true, string $priceHelper = ''): Section
+    public static function make(bool|\Closure $priceRequired = true, string $priceHelper = ''): Section
     {
         $recalculate = function ($get, $set): void {
             $original = $get('original_price');

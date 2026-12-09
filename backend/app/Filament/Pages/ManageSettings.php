@@ -67,8 +67,10 @@ class ManageSettings extends Page
         $settings['booking_slot_duration'] = (int) ($settings['booking_slot_duration'] ?? 60);
         $settings['booking_deposit_enabled'] = filter_var($settings['booking_deposit_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $settings['booking_deposit_amount'] = (int) ($settings['booking_deposit_amount'] ?? 100);
-        $settings['booking_vodafone_cash_number'] = (string) ($settings['booking_vodafone_cash_number'] ?? ($settings['phone'] ?? ''));
-        $settings['booking_instapay_address'] = (string) ($settings['booking_instapay_address'] ?? '');
+        $settings['vodafone_cash_number'] = (string) ($settings['vodafone_cash_number'] ?? ($settings['booking_vodafone_cash_number'] ?? ($settings['phone'] ?? '')));
+        $settings['instapay_address'] = (string) ($settings['instapay_address'] ?? ($settings['booking_instapay_address'] ?? ''));
+        $settings['booking_vodafone_cash_number'] = (string) ($settings['booking_vodafone_cash_number'] ?? ($settings['vodafone_cash_number'] ?? ($settings['phone'] ?? '')));
+        $settings['booking_instapay_address'] = (string) ($settings['booking_instapay_address'] ?? ($settings['instapay_address'] ?? ''));
         $settings['booking_cancel_before_hours'] = (int) ($settings['booking_cancel_before_hours'] ?? 2);
         $settings['booking_refund_disclaimer'] = (string) ($settings['booking_refund_disclaimer'] ?? 'يمكن إلغاء الحجز واسترداد عربون جدية الحجز قبل الموعد بمدة لا تقل عن {hours} ساعة. في حالة الدخول في آخر {hours} ساعة قبل الموعد أو عدم الحضور لا يمكن إلغاء الحجز أو استرداد العربون.');
         $settings['bosta_enabled'] = filter_var($settings['bosta_enabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
@@ -102,10 +104,11 @@ class ManageSettings extends Page
                                     ->required()
                                     ->helperText('يُحفظ كنص ولا يفقد الصفر في البداية'),
                                 TextInput::make('whatsapp')
-                                    ->label('رقم الواتساب')
+                                    ->label('رقم الواتساب الموحد')
                                     ->tel()
                                     ->required()
-                                    ->helperText('يُحفظ كنص ولا يفقد الصفر في البداية'),
+                                    ->placeholder('مثال: 01012345678 أو 201012345678')
+                                    ->helperText('الرقم الموحد لزر الواتساب في المنتجات بدون سعر وخدمة العملاء (يُحفظ كنص ولا يفقد الصفر)'),
                                 TextInput::make('announcement')
                                     ->label('شريط الإعلانات أعلى الموقع')
                                     ->columnSpanFull(),
@@ -261,15 +264,25 @@ class ManageSettings extends Page
                         Tab::make('طرق الدفع')
                             ->icon(Heroicon::OutlinedCreditCard)
                             ->schema([
+                                TextInput::make('vodafone_cash_number')
+                                    ->label('رقم فودافون كاش')
+                                    ->tel()
+                                    ->placeholder('مثال: 010XXXXXXXX')
+                                    ->helperText('الرقم اللي بيظهر للعميل للتحويل عند اختيار الدفع بفودافون كاش'),
+                                TextInput::make('instapay_address')
+                                    ->label('رقم / حساب إنستاباي')
+                                    ->placeholder('مثال: aygarage@instapay أو 010XXXXXXXX')
+                                    ->helperText('الحساب أو الرقم اللي بيظهر للعميل للتحويل عند اختيار الدفع بإنستاباي'),
                                 Repeater::make('payment_methods')
                                     ->label('طرق الدفع المتاحة في المتجر')
                                     ->schema([
-                                        // Only these two are supported by checkout and the order rules.
                                         \Filament\Forms\Components\Select::make('id')
                                             ->label('الطريقة')
                                             ->options([
                                                 'cod' => 'كاش عند الاستلام (توصيل)',
                                                 'pickup' => 'الدفع في الجراج (استلام)',
+                                                'vodafone_cash' => 'فودافون كاش',
+                                                'instapay' => 'إنستاباي',
                                             ])
                                             ->distinct()
                                             ->required(),
@@ -282,10 +295,11 @@ class ManageSettings extends Page
                                     ])
                                     ->columns(3)
                                     ->minItems(1)
-                                    ->maxItems(2)
+                                    ->maxItems(4)
                                     ->collapsible()
                                     ->columnSpanFull(),
-                            ]),
+                            ])
+                            ->columns(2),
 
                         Tab::make('إعدادات أخرى')
                             ->icon(Heroicon::OutlinedSparkles)
@@ -396,7 +410,7 @@ class ManageSettings extends Page
         // Type each field correctly before saving
         foreach ($data as $key => $val) {
             // Strings: phone, whatsapp must remain pure strings
-            if (in_array($key, ['phone', 'whatsapp', 'store_name', 'store_name_en', 'tagline', 'announcement', 'delivery_estimate_days', 'return_policy_note', 'hero_kit_discount', 'booking_start_time', 'booking_end_time', 'booking_vodafone_cash_number', 'booking_instapay_address', 'booking_refund_disclaimer', 'bosta_env', 'bosta_default_package_type', 'bosta_api_key', 'bosta_webhook_secret', 'bosta_pickup_city_id', 'bosta_pickup_zone', 'bosta_pickup_address'])) {
+            if (in_array($key, ['phone', 'whatsapp', 'store_name', 'store_name_en', 'tagline', 'announcement', 'delivery_estimate_days', 'return_policy_note', 'hero_kit_discount', 'booking_start_time', 'booking_end_time', 'vodafone_cash_number', 'instapay_address', 'booking_vodafone_cash_number', 'booking_instapay_address', 'booking_refund_disclaimer', 'bosta_env', 'bosta_default_package_type', 'bosta_api_key', 'bosta_webhook_secret', 'bosta_pickup_city_id', 'bosta_pickup_zone', 'bosta_pickup_address'])) {
                 $typedVal = is_null($val) ? null : (string) $val;
             } elseif (in_array($key, ['bosta_enabled', 'bosta_auto_dispatch', 'booking_deposit_enabled'])) {
                 $typedVal = (bool) $val;
