@@ -49,12 +49,24 @@ class BookingSchedule
         $end = Setting::get('booking_end_time');
         $duration = (int) Setting::get('booking_slot_duration', 60);
 
-        $manualSlots = Setting::get('booking_slots', []);
-        if (is_string($manualSlots)) {
-            $manualSlots = json_decode($manualSlots, true) ?: [];
-        }
-        if (!is_array($manualSlots)) {
+        $rawManualSlots = Setting::get('booking_slots');
+        $hasMalformedManualSlots = false;
+
+        if ($rawManualSlots === null) {
             $manualSlots = [];
+        } elseif (is_string($rawManualSlots)) {
+            $decoded = json_decode($rawManualSlots, true);
+            if (is_array($decoded)) {
+                $manualSlots = $decoded;
+            } else {
+                $manualSlots = [];
+                $hasMalformedManualSlots = trim($rawManualSlots) !== '';
+            }
+        } elseif (is_array($rawManualSlots)) {
+            $manualSlots = $rawManualSlots;
+        } else {
+            $manualSlots = [];
+            $hasMalformedManualSlots = true;
         }
 
         if (is_string($start) && is_string($end)) {
@@ -71,8 +83,12 @@ class BookingSchedule
             }
         }
 
+        if ($hasMalformedManualSlots) {
+            return [];
+        }
+
         if (!empty($manualSlots)) {
-            return $manualSlots;
+            return array_values(array_filter($manualSlots, fn ($s) => is_array($s) && !empty($s['time']) && is_string($s['time'])));
         }
 
         return [
